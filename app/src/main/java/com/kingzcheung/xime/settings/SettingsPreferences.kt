@@ -113,6 +113,42 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_DISABLE_SWIPE_UP_CLEAR, disabled).apply()
     }
 
+    /** 按住删除键左滑时，每删除 1 个字符需要滑动的 dp 数。 */
+    const val KEY_DELETE_DRAG_STEP_DP = "delete_drag_step_dp"
+
+    /** 按住删除键左滑的触发距离（dp）：超过该距离才开始选中预览。 */
+    const val KEY_DELETE_DRAG_ENGAGE_DP = "delete_drag_engage_dp"
+
+    fun getDeleteDragStepDp(context: Context): Float =
+        getPrefs(context).getFloat(KEY_DELETE_DRAG_STEP_DP, 20f).coerceIn(10f, 30f)
+
+    fun setDeleteDragStepDp(context: Context, value: Float) {
+        getPrefs(context).edit()
+            .putFloat(KEY_DELETE_DRAG_STEP_DP, value.coerceIn(10f, 30f))
+            .apply()
+    }
+
+    fun getDeleteDragEngageDp(context: Context): Float =
+        getPrefs(context).getFloat(KEY_DELETE_DRAG_ENGAGE_DP, 16f).coerceIn(8f, 30f)
+
+    fun setDeleteDragEngageDp(context: Context, value: Float) {
+        getPrefs(context).edit()
+            .putFloat(KEY_DELETE_DRAG_ENGAGE_DP, value.coerceIn(8f, 30f))
+            .apply()
+    }
+
+    /** 按压气泡抬起后的停留时长（毫秒）。 */
+    const val KEY_KEY_BUBBLE_STAY_MS = "key_bubble_stay_ms"
+
+    fun getKeyBubbleStayMs(context: Context): Int =
+        getPrefs(context).getInt(KEY_KEY_BUBBLE_STAY_MS, 60).coerceIn(0, 300)
+
+    fun setKeyBubbleStayMs(context: Context, value: Int) {
+        getPrefs(context).edit()
+            .putInt(KEY_KEY_BUBBLE_STAY_MS, value.coerceIn(0, 300))
+            .apply()
+    }
+
     fun isHardwareKeyboardDetectionEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_HARDWARE_KEYBOARD_DETECTION_ENABLED, true)
 
@@ -151,7 +187,7 @@ object SettingsPreferences {
     const val KEY_QWERTY_LETTER_SIZE_LEVEL = "qwerty_letter_size_level"
     const val INPUT_TEXT_INPUT_BOX = "input_box"
     const val INPUT_TEXT_CANDIDATE_BAR = "candidate_bar"
-    const val DEFAULT_PAGE_SIZE = 20 // 手机候选栏每页候选词数；schema 里的 page_size 来自 PC 版（5），太短，默认用 20
+    const val DEFAULT_PAGE_SIZE = 5 // 手机候选栏默认每页候选词数
 
     fun isCompactModeEnabled(context: Context): Boolean {
         return getPrefs(context).getBoolean(KEY_COMPACT_MODE, true)

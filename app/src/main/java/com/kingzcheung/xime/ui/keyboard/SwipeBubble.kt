@@ -23,6 +23,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kingzcheung.xime.keyboard.KeyboardDimensions
+import com.kingzcheung.xime.settings.SettingsPreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -69,18 +70,21 @@ data class BubbleDrawData(
     val accentArgb: Int = 0xFF8F73E2.toInt(),
 )
 
-/** 按压气泡抬起后的滞留时长：随抬起瞬间消失看不清键位提示（主流输入法约 50~80ms），取中值。 */
+/** 按压气泡抬起后的默认滞留时长；设置页可覆盖。 */
 private const val PRESS_BUBBLE_RELEASE_DELAY_MS = 60L
 
 /**
  * 各布局共享的气泡状态持有器。
  *
  * 封装"按压气泡抬起后短暂滞留"逻辑：抬起瞬间不清空状态，而是保留气泡内容与位置
- * [PRESS_BUBBLE_RELEASE_DELAY_MS] 毫秒再消失；期间任意新手势（新键按压/滑动/长按）
+ * [releaseDelayMs] 毫秒再消失；期间任意新手势（新键按压/滑动/长按）
  * 会立即取消滞留并切换为新气泡，快速连打无延迟感。
  * 仅对按压气泡滞留——滑动选择与长按选择的气泡在松手时语义上已结束（候选已提交），立即消失。
  */
-class SwipeBubbleController(private val scope: CoroutineScope) {
+class SwipeBubbleController(
+    private val scope: CoroutineScope,
+    private val releaseDelayMs: () -> Long = { PRESS_BUBBLE_RELEASE_DELAY_MS },
+) {
     var state by mutableStateOf(SwipeState())
         private set
     var keyBounds by mutableStateOf(Rect(0f, 0f, 0f, 0f))
@@ -98,9 +102,14 @@ class SwipeBubbleController(private val scope: CoroutineScope) {
         ) {
             state = prev
             keyBounds = bounds
-            releaseJob = scope.launch {
-                delay(PRESS_BUBBLE_RELEASE_DELAY_MS)
+            val delayMs = releaseDelayMs().coerceAtLeast(0L)
+            if (delayMs == 0L) {
                 state = SwipeState()
+            } else {
+                releaseJob = scope.launch {
+                    delay(delayMs)
+                    state = SwipeState()
+                }
             }
             return
         }
@@ -112,7 +121,12 @@ class SwipeBubbleController(private val scope: CoroutineScope) {
 @Composable
 fun rememberSwipeBubbleController(): SwipeBubbleController {
     val scope = rememberCoroutineScope()
-    return remember { SwipeBubbleController(scope) }
+    val context = LocalContext.current
+    return remember(context) {
+        SwipeBubbleController(scope) {
+            SettingsPreferences.getKeyBubbleStayMs(context).toLong()
+        }
+    }
 }
 
 @Composable

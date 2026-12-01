@@ -31,3 +31,29 @@ internal fun rememberSwipeUpClearDisabled(): Boolean {
     }
     return disabled
 }
+
+/** 观察删除拖动的触发距离与每字距离；设置页调整后键盘即时生效。 */
+@Composable
+internal fun rememberDeleteDragSettings(): Pair<Float, Float> {
+    val context = LocalContext.current
+    var engageDp by remember(context) {
+        mutableStateOf(SettingsPreferences.getDeleteDragEngageDp(context))
+    }
+    var stepDp by remember(context) {
+        mutableStateOf(SettingsPreferences.getDeleteDragStepDp(context))
+    }
+    DisposableEffect(context) {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            when (key) {
+                SettingsPreferences.KEY_DELETE_DRAG_ENGAGE_DP ->
+                    engageDp = SettingsPreferences.getDeleteDragEngageDp(context)
+                SettingsPreferences.KEY_DELETE_DRAG_STEP_DP ->
+                    stepDp = SettingsPreferences.getDeleteDragStepDp(context)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return engageDp to stepDp
+}

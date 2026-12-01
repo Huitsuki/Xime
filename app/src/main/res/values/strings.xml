@@ -629,6 +629,17 @@
     <string name="s_wubi_zigen_shanghua_desc">关闭后恢复旧方向：上滑输入数字/符号，下滑查看五笔字根</string>
     <string name="s_guanbi_shanghua_qingkong">关闭上滑清空</string>
     <string name="s_guanbi_shanghua_qingkong_desc">开启后上滑不再清空；按住删除键向左滑动，滑得越远删得越多，候选拼音滑到一定距离整段清除</string>
+    <string name="s_delete_drag_step_value">%1$d dp/字</string>
+    <string name="s_delete_drag_step_hint">每多滑这么远多删 1 个字符</string>
+    <string name="s_delete_drag_title">删除键拖动</string>
+    <string name="s_delete_drag_desc">按住删除键左滑时的触发距离与每字距离</string>
+    <string name="s_delete_drag_engage">触发距离（灵敏度）</string>
+    <string name="s_delete_drag_engage_value">%1$d dp</string>
+    <string name="s_delete_drag_engage_hint">手指左移超过该距离才开始选中预览，数值越小越灵敏</string>
+    <string name="s_delete_drag_step">每字距离</string>
+    <string name="s_key_bubble_stay">按键气泡停留时长</string>
+    <string name="s_key_bubble_stay_desc">按压气泡抬起后停留多久，0 表示立即消失</string>
+    <string name="s_key_bubble_stay_value">%1$d ms</string>
     <string name="s_fenxiangrizhi">分享日志</string>
     <string name="s_baocun">保存</string>
     <string name="s_shuaxin">刷新</string>

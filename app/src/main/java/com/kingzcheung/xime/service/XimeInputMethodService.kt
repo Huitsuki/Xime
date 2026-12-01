@@ -564,6 +564,9 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     internal val asciiModeController = AsciiModeController(this)
 
     internal val textCommit = ImeTextCommit(this)
+
+    /** 删除键按住左滑的选区预览/提交。 */
+    internal val deleteDragPreview = DeleteDragPreviewController(this)
     
     private val inlineSuggestionManager = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         InlineSuggestionManager(this)
@@ -2395,6 +2398,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        deleteDragPreview.cancel()
         super.onStartInput(attribute, restarting)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         loadDarkModePreference()
@@ -2967,6 +2971,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     override fun onFinishInput() {
+        deleteDragPreview.cancel()
         super.onFinishInput()
         inlineSuggestionManager?.clear()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -2977,6 +2982,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
     
     override fun onFinishInputView(finishingInput: Boolean) {
+        deleteDragPreview.cancel()
         super.onFinishInputView(finishingInput)
         // 手写模型轻量，按"用键盘时加载、键盘收起即卸载"管理：输入会话结束
         // （收起键盘/焦点离开）即释放，:inference 侧同步卸载模型；未初始化时
@@ -2985,6 +2991,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     override fun onWindowHidden() {
+        deleteDragPreview.cancel()
         super.onWindowHidden()
         clearInputState()
         recentClipboardItemsState.value = emptyList()

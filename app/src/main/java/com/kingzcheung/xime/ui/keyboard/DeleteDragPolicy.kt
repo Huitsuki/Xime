@@ -17,6 +17,13 @@ internal object DeleteDragPolicy {
     /** 组合态：左移到该距离后整段候选拼音一次性清空。 */
     var composeClearDp: Float = 60f
 
+    /** 按设置里的「触发距离」「每字距离」更新策略；组合态清空阈值同步为 3 步。 */
+    fun applySettings(engageDp: Float, stepDp: Float) {
+        this.engageDp = engageDp.coerceIn(8f, 30f)
+        this.stepDp = stepDp.coerceIn(10f, 30f)
+        composeClearDp = this.stepDp * 3f
+    }
+
     /** 空闲态：按左移距离换算可删除的字符数（不含 engage 段）。 */
     fun stepsFor(leftDistanceDp: Float): Int {
         if (leftDistanceDp <= engageDp) return 0

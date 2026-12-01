@@ -391,9 +391,12 @@ private fun T9KeyboardContent(
         specialKeyBackgroundColor, keyTextColor
     )
 
-    // 「关闭上滑清空」：九键删除键同样切换为左滑按距离删除 / 组合态整段清空。
+    // 「关闭上滑清空」：九键删除键同样切换为左滑先预览、松手删除 / 组合态整段清空。
     val disableSwipeUpClear = rememberSwipeUpClearDisabled()
-    val isComposing = LocalKeyboardComposing.current ||
+    val (deleteDragEngageDp, deleteDragStepDp) = rememberDeleteDragSettings()
+    DeleteDragPolicy.applySettings(deleteDragEngageDp, deleteDragStepDp)
+    val pendingEnglish = LocalKeyboardPendingEnglish.current
+    val isComposing = LocalKeyboardComposing.current || pendingEnglish ||
         controller.leftPanelState != T9InputController.LeftPanelState.IDLE
 
     // 数字键滑动手势（keyboard.t9.keys，热重载经 configVersion 感知）：
@@ -787,11 +790,17 @@ private fun T9KeyboardContent(
                 onSwipeLeft = if (disableSwipeUpClear) null else { { onKeyPress("clear_composition") } },
                 dragDeleteEnabled = disableSwipeUpClear,
                 isComposing = isComposing,
-                onDragDeleteStep = if (disableSwipeUpClear) {
-                    { onDelete() }
+                onDragDeletePreview = if (disableSwipeUpClear) {
+                    { count -> callbacks.onDeleteDragPreview?.invoke(count) }
                 } else null,
-                onDragComposeClear = if (disableSwipeUpClear) {
-                    { onKeyPress("clear_composition") }
+                onDragDeleteCommit = if (disableSwipeUpClear) {
+                    { count -> callbacks.onDeleteDragCommit?.invoke(count) }
+                } else null,
+                onDragDeleteCancel = if (disableSwipeUpClear) {
+                    { callbacks.onDeleteDragCancel?.invoke() }
+                } else null,
+                onDragComposeCommit = if (disableSwipeUpClear) {
+                    { onKeyPress(if (pendingEnglish) "clear_all" else "clear_composition") }
                 } else null,
                 onSwipeStateChange = { state, bounds ->
                     onSwipeStateChange?.invoke(state, bounds)

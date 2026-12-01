@@ -98,6 +98,15 @@ fun LayoutDisplaySettingsContent(
     var swipeUpClearDisabled by remember {
         mutableStateOf(SettingsPreferences.isSwipeUpClearDisabled(context))
     }
+    var deleteDragStepDp by remember {
+        mutableFloatStateOf(SettingsPreferences.getDeleteDragStepDp(context))
+    }
+    var deleteDragEngageDp by remember {
+        mutableFloatStateOf(SettingsPreferences.getDeleteDragEngageDp(context))
+    }
+    var bubbleStayMs by remember {
+        mutableFloatStateOf(SettingsPreferences.getKeyBubbleStayMs(context).toFloat())
+    }
     // 手势方向只影响解析结果，改完需立即重建键盘配置缓存
     val keyboardConfigScope = rememberCoroutineScope()
     val reloadKeyboardConfig: (Boolean) -> Unit = { enabled ->
@@ -187,6 +196,119 @@ fun LayoutDisplaySettingsContent(
                         SettingSwitch(
                             checked = swipeUpClearDisabled,
                             onCheckedChange = toggleSwipeUpClear
+                        )
+                    }
+                )
+            }
+
+            if (swipeUpClearDisabled) {
+                item {
+                    SettingCard(
+                        title = tr(R.string.s_delete_drag_title),
+                        subtitle = tr(R.string.s_delete_drag_desc),
+                        content = {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = tr(R.string.s_delete_drag_engage),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = tr(
+                                        R.string.s_delete_drag_engage_value,
+                                        deleteDragEngageDp.roundToInt()
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                text = tr(R.string.s_delete_drag_engage_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = settingsSecondaryColor()
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Slider(
+                                value = deleteDragEngageDp,
+                                onValueChange = { deleteDragEngageDp = it },
+                                onValueChangeFinished = {
+                                    SettingsPreferences.setDeleteDragEngageDp(
+                                        context, deleteDragEngageDp
+                                    )
+                                },
+                                valueRange = 8f..30f,
+                                steps = 10,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+
+                            Spacer(modifier = Modifier.height(12.dp))
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = tr(R.string.s_delete_drag_step),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = tr(
+                                        R.string.s_delete_drag_step_value,
+                                        deleteDragStepDp.roundToInt()
+                                    ),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            Text(
+                                text = tr(R.string.s_delete_drag_step_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = settingsSecondaryColor()
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Slider(
+                                value = deleteDragStepDp,
+                                onValueChange = { deleteDragStepDp = it },
+                                onValueChangeFinished = {
+                                    SettingsPreferences.setDeleteDragStepDp(
+                                        context, deleteDragStepDp
+                                    )
+                                },
+                                valueRange = 10f..30f,
+                                steps = 9,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    )
+                }
+            }
+
+            item {
+                SettingCard(
+                    title = tr(R.string.s_key_bubble_stay),
+                    subtitle = tr(R.string.s_key_bubble_stay_desc),
+                    value = tr(
+                        R.string.s_key_bubble_stay_value,
+                        bubbleStayMs.roundToInt()
+                    ),
+                    content = {
+                        Slider(
+                            value = bubbleStayMs,
+                            onValueChange = { bubbleStayMs = it },
+                            onValueChangeFinished = {
+                                SettingsPreferences.setKeyBubbleStayMs(
+                                    context, bubbleStayMs.roundToInt()
+                                )
+                            },
+                            valueRange = 0f..300f,
+                            steps = 14,
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 )

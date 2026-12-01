@@ -35,6 +35,12 @@ data class KeyboardCallbacks(
     val onClipboardImageSelect: ((com.kingzcheung.xime.clipboard.ClipboardItem) -> Unit)? = null,
     val onCommitText: ((String) -> Unit)? = null,
     val onDeleteText: ((Int) -> Unit)? = null,
+    /** 删除键按住左滑：预览将删除的字符数（0 = 进入预览，收起选区）。 */
+    val onDeleteDragPreview: ((Int) -> Unit)? = null,
+    /** 删除键按住左滑松手：提交删除 N 个字符。 */
+    val onDeleteDragCommit: ((Int) -> Unit)? = null,
+    /** 取消删除预览并恢复原选区。 */
+    val onDeleteDragCancel: (() -> Unit)? = null,
     val onQuickSend: (() -> Unit)? = null,
     val onKeyboardResize: (() -> Unit)? = null,
     val onReloadConfig: (() -> Unit)? = null,

@@ -127,6 +127,9 @@ internal fun rememberImeKeyboardCallbacks(
             onClipboardPullRemote = { service.clipboardSyncBridge?.pullOnce() },
             onCommitText = { text -> service.textCommit.commitClipboardText(text) },
             onDeleteText = { count -> service.textCommit.deleteClipboardChars(count) },
+            onDeleteDragPreview = { count -> service.deleteDragPreview.preview(count) },
+            onDeleteDragCommit = { count -> service.deleteDragPreview.commit(count) },
+            onDeleteDragCancel = { service.deleteDragPreview.cancel() },
             onHandwritingAutoCommit = { newTail, expectedTail ->
                 if (expectedTail.isEmpty()) {
                     service.commitTextSilently(newTail)

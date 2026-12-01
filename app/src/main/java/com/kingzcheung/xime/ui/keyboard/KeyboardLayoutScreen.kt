@@ -28,6 +28,9 @@ import com.kingzcheung.xime.viewmodel.KeyboardViewModel
 /** 当前是否处于候选/组合态（26 键与九键删除键的左滑清空逻辑共用）。 */
 internal val LocalKeyboardComposing = compositionLocalOf { false }
 
+/** 英文直接上屏模式的待处理文本：删除拖动按“清输入态”处理，不能去选宿主文字。 */
+internal val LocalKeyboardPendingEnglish = compositionLocalOf { false }
+
 @Composable
 fun KeyboardLayoutScreen(
     keyboardState: KeyboardLayoutState,
@@ -127,6 +130,7 @@ fun KeyboardLayoutScreen(
             CompositionLocalProvider(
                 LocalKeyStyleColors provides keyStyleColors,
                 LocalKeyboardComposing provides candidateState.value.isComposing,
+                LocalKeyboardPendingEnglish provides candidateState.value.pendingEnglishText.isNotEmpty(),
             ) {
             when (keyboardState) {
             is KeyboardLayoutState.Chinese -> {

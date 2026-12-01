@@ -283,6 +283,11 @@ fun CandidateBar(
         else -> true
     }
 
+    // 5~9 个中文候选且无联想词时均匀铺满候选栏；10 个及以上保持原左对齐/可滑动布局。
+    val evenlySpreadCandidates = state is CandidateBarState.ChineseCandidates &&
+        displayCandidates.size in 5..9 &&
+        displayAssociation.isEmpty()
+
     LaunchedEffect(displayCandidates) {
         candidateListState.scrollToItem(0)
     }
@@ -455,6 +460,43 @@ fun CandidateBar(
                 }
             }
 
+            if (evenlySpreadCandidates) {
+                // 5~9 个候选：等宽分栏，文字居中，铺满候选栏
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    displayCandidates.forEachIndexed { index, candidate ->
+                        Box(
+                            modifier = Modifier.weight(1f),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CandidateItem(
+                                text = candidate,
+                                index = index,
+                                onClick = { callbacks.onCandidateSelect(index) },
+                                onLongClick = if (callbacks.onCandidateLongPress != null) {
+                                    { callbacks.onCandidateLongPress(index) }
+                                } else null,
+                                textColor = visuals.textColor,
+                                comment = if (showComments) {
+                                    (state as? CandidateBarState.ChineseCandidates)
+                                        ?.comments?.getOrElse(index) { "" }.orEmpty()
+                                } else "",
+                                isSelected = index == 0,
+                                accentColor = visuals.accentColor,
+                                selectedTextColor = visuals.selectedTextColor,
+                                selectedBackgroundColor = visuals.selectedBackgroundColor,
+                                fontSize = candidateTextSize.sp,
+                                candidateFontFamily = candidateFontFamily,
+                                commentFontFamily = commentFontFamily,
+                            )
+                        }
+                    }
+                }
+            } else {
             LazyRow(
                 modifier = if (state is CandidateBarState.Idle) Modifier else Modifier.weight(1f),
                 state = candidateListState,
@@ -541,6 +583,7 @@ fun CandidateBar(
                         commentFontFamily = commentFontFamily
                     )
                 }
+            }
             }
 
             Spacer(modifier = Modifier.width(8.dp))

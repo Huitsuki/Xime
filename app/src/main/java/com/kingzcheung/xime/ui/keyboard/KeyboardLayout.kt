@@ -335,6 +335,9 @@ fun KeyboardLayout(
                         processSwipeState = { state, bounds -> processSwipeState(state, bounds) },
                         configVersion = cfgVer,
                         isDarkTheme = uiState.isDarkTheme,
+                        onDeleteDragPreview = callbacks.onDeleteDragPreview,
+                        onDeleteDragCommit = callbacks.onDeleteDragCommit,
+                        onDeleteDragCancel = callbacks.onDeleteDragCancel,
                     )
                     // 行数由 layout.rows 驱动（最多 5 行，含可选数字行）；语音模式用固定占位行
                     if (isVoiceMode && !isVoiceSticky) {
@@ -630,6 +633,10 @@ internal data class QwertyRowEnv(
     val section: String = "qwerty",
     /** 当前是否暗色主题：按键级 background_dark 按此选择。 */
     val isDarkTheme: Boolean = false,
+    /** 删除键左滑预览/提交/取消（26 键、五笔共用）。 */
+    val onDeleteDragPreview: ((Int) -> Unit)? = null,
+    val onDeleteDragCommit: ((Int) -> Unit)? = null,
+    val onDeleteDragCancel: (() -> Unit)? = null,
 )
 
 /** 功能键列宽：显式 `keys.<id>.width` 优先，否则内置默认。 */
@@ -1333,9 +1340,12 @@ private fun DeleteCell(env: QwertyRowEnv, modifier: Modifier) {
     val delDown = delBinding?.swipeDown ?: KeyAction(GestureAction.UNDO_CLEAR, label = tr(R.string.s_xiahuachehui))
     val delLeft = delBinding?.swipeLeft ?: KeyAction(GestureAction.COMMAND, "clear_composition")
     val delRight = delBinding?.swipeRight ?: KeyAction(GestureAction.COMMAND, "clear_composition")
-    // 「关闭上滑清空」：上滑不再清空；按住删除键左滑按距离删除（组合态整段清空）。
+    // 「关闭上滑清空」：上滑不再清空；按住删除键左滑先预览，松手才删除（组合态整段清空）。
     val disableSwipeUpClear = rememberSwipeUpClearDisabled()
-    val isComposing = LocalKeyboardComposing.current
+    val (deleteDragEngageDp, deleteDragStepDp) = rememberDeleteDragSettings()
+    DeleteDragPolicy.applySettings(deleteDragEngageDp, deleteDragStepDp)
+    val pendingEnglish = LocalKeyboardPendingEnglish.current
+    val isComposing = LocalKeyboardComposing.current || pendingEnglish
     SwipeableIconKeyButton(
         icon = rememberVectorPainter(Icons.AutoMirrored.Filled.Backspace),
         onClick = { invokeKeyAction(delTap, env.onKeyPress, env.onCommitText, env.onGestureAction) },
@@ -1359,14 +1369,26 @@ private fun DeleteCell(env: QwertyRowEnv, modifier: Modifier) {
         onSwipeLeft = if (disableSwipeUpClear) null else {
             { invokeKeyAction(delLeft, env.onKeyPress, env.onCommitText, env.onGestureAction) }
         },
-        onSwipeRight = { invokeKeyAction(delRight, env.onKeyPress, env.onCommitText, env.onGestureAction) },
+        onSwipeRight = if (disableSwipeUpClear) null else {
+            { invokeKeyAction(delRight, env.onKeyPress, env.onCommitText, env.onGestureAction) }
+        },
         dragDeleteEnabled = disableSwipeUpClear,
         isComposing = isComposing,
-        onDragDeleteStep = if (disableSwipeUpClear) {
-            { env.onKeyPress("delete") }
+        onDragDeletePreview = if (disableSwipeUpClear) {
+            { count -> env.onDeleteDragPreview?.invoke(count) }
         } else null,
-        onDragComposeClear = if (disableSwipeUpClear) {
-            { env.onKeyPress("clear_composition") }
+        onDragDeleteCommit = if (disableSwipeUpClear) {
+            { count -> env.onDeleteDragCommit?.invoke(count) }
+        } else null,
+        onDragDeleteCancel = if (disableSwipeUpClear) {
+            { env.onDeleteDragCancel?.invoke() }
+        } else null,
+        onDragComposeCommit = if (disableSwipeUpClear) {
+            {
+                // 英文直接上屏的待处理文本已经落盘，必须走 clear_all 才能回删；
+                // 纯拼音组合走 clear_composition，避免清空已上屏文字。
+                env.onKeyPress(if (pendingEnglish) "clear_all" else "clear_composition")
+            }
         } else null,
         onSwipeStateChange = { state, bounds -> env.processSwipeState(state, bounds) },
         shadowEnabled = env.shadowEnabled,
