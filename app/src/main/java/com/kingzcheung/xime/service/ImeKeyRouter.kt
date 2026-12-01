@@ -944,13 +944,21 @@ internal class ImeKeyRouter(private val service: XimeInputMethodService) {
         // associationCandidates，导致长按退格删除时候选栏在"联想词↔空"之间闪动。
         service.predictionManager.invalidatePendingPredictions()
         // 计算器模式：追踪退格
+        val calculatorWasActive = service.calculatorEngine.isActive()
         service.calculatorEngine.handleDelete()
-        updateCalculatorCandidates()
+        val layoutState = service.keyboardViewModel.keyboardState.value
+        val isCalculatorKeyboard = layoutState is KeyboardLayoutState.Number ||
+            layoutState is KeyboardLayoutState.Symbol
+        // 中文/英文主键盘上计算器未激活时不要刷新计算器候选：
+        // updateCalculatorCandidates() 会把 Rime 当前候选清空，等 Rime 重算后再填回，
+        // 中间多出一帧空候选，表现为删除时候选栏闪烁。
+        if (calculatorWasActive || isCalculatorKeyboard) {
+            updateCalculatorCandidates()
+        }
 
         // 数字/符号键盘：直接发送系统退格，不经过 Rime
         // 防止 T9 残留状态被 Rime 退格修改导致 UI 不一致
-        val layoutState = service.keyboardViewModel.keyboardState.value
-        if (layoutState is KeyboardLayoutState.Number || layoutState is KeyboardLayoutState.Symbol) {
+        if (isCalculatorKeyboard) {
             withContext(Dispatchers.Main) {
                 service.sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
             }
