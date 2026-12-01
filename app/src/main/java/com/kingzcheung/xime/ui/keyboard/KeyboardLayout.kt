@@ -1333,6 +1333,9 @@ private fun DeleteCell(env: QwertyRowEnv, modifier: Modifier) {
     val delDown = delBinding?.swipeDown ?: KeyAction(GestureAction.UNDO_CLEAR, label = tr(R.string.s_xiahuachehui))
     val delLeft = delBinding?.swipeLeft ?: KeyAction(GestureAction.COMMAND, "clear_composition")
     val delRight = delBinding?.swipeRight ?: KeyAction(GestureAction.COMMAND, "clear_composition")
+    // 「关闭上滑清空」：上滑不再清空；按住删除键左滑按距离删除（组合态整段清空）。
+    val disableSwipeUpClear = rememberSwipeUpClearDisabled()
+    val isComposing = LocalKeyboardComposing.current
     SwipeableIconKeyButton(
         icon = rememberVectorPainter(Icons.AutoMirrored.Filled.Backspace),
         onClick = { invokeKeyAction(delTap, env.onKeyPress, env.onCommitText, env.onGestureAction) },
@@ -1340,17 +1343,31 @@ private fun DeleteCell(env: QwertyRowEnv, modifier: Modifier) {
         iconColor = env.specialKeyTextColor,
         modifier = modifier,
         a11yDescription = tr(R.string.s_tuige),
-        swipeText = delRight.label.ifEmpty { tr(R.string.s_qingkong) },
-        onSwipe = { invokeKeyAction(delRight, env.onKeyPress, env.onCommitText, env.onGestureAction) },
+        swipeText = if (disableSwipeUpClear) null else delRight.label.ifEmpty { tr(R.string.s_qingkong) },
+        onSwipe = if (disableSwipeUpClear) null else {
+            { invokeKeyAction(delRight, env.onKeyPress, env.onCommitText, env.onGestureAction) }
+        },
         onLongClick = { invokeKeyAction(delLong, env.onKeyPress, env.onCommitText, env.onGestureAction) },
         onPress = { env.onKeyPressDown?.invoke("delete") },
         onRelease = { env.onKeyRelease?.invoke("delete") },
-        swipeUpLabel = delUp.label.ifEmpty { null },
+        swipeUpLabel = if (disableSwipeUpClear) null else delUp.label.ifEmpty { null },
         swipeDownLabel = delDown.label.ifEmpty { null },
-        onSwipeUp = { invokeKeyAction(delUp, env.onKeyPress, env.onCommitText, env.onGestureAction) },
+        onSwipeUp = if (disableSwipeUpClear) null else {
+            { invokeKeyAction(delUp, env.onKeyPress, env.onCommitText, env.onGestureAction) }
+        },
         onSwipeDown = { invokeKeyAction(delDown, env.onKeyPress, env.onCommitText, env.onGestureAction) },
-        onSwipeLeft = { invokeKeyAction(delLeft, env.onKeyPress, env.onCommitText, env.onGestureAction) },
+        onSwipeLeft = if (disableSwipeUpClear) null else {
+            { invokeKeyAction(delLeft, env.onKeyPress, env.onCommitText, env.onGestureAction) }
+        },
         onSwipeRight = { invokeKeyAction(delRight, env.onKeyPress, env.onCommitText, env.onGestureAction) },
+        dragDeleteEnabled = disableSwipeUpClear,
+        isComposing = isComposing,
+        onDragDeleteStep = if (disableSwipeUpClear) {
+            { env.onKeyPress("delete") }
+        } else null,
+        onDragComposeClear = if (disableSwipeUpClear) {
+            { env.onKeyPress("clear_composition") }
+        } else null,
         onSwipeStateChange = { state, bounds -> env.processSwipeState(state, bounds) },
         shadowEnabled = env.shadowEnabled,
         shadowElevation = env.shadowElevation,

@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +24,9 @@ import com.kingzcheung.xime.ui.theme.resolveSolidColor
 import com.kingzcheung.xime.util.FileLogger
 import com.kingzcheung.xime.viewmodel.KeyboardUiState
 import com.kingzcheung.xime.viewmodel.KeyboardViewModel
+
+/** 当前是否处于候选/组合态（26 键与九键删除键的左滑清空逻辑共用）。 */
+internal val LocalKeyboardComposing = compositionLocalOf { false }
 
 @Composable
 fun KeyboardLayoutScreen(
@@ -120,7 +124,10 @@ fun KeyboardLayoutScreen(
     // 所有键的 remember 状态重置、所有进行中手势协程被 Compose 取消，彻底清干净。
     key(keyboardState) {
         key(uiState.swipeCancelEpoch) {
-            CompositionLocalProvider(LocalKeyStyleColors provides keyStyleColors) {
+            CompositionLocalProvider(
+                LocalKeyStyleColors provides keyStyleColors,
+                LocalKeyboardComposing provides candidateState.value.isComposing,
+            ) {
             when (keyboardState) {
             is KeyboardLayoutState.Chinese -> {
                 if (isHandwritingLookup) {

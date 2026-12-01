@@ -51,25 +51,29 @@ endforeach()
 
 # librime-t9 源码在顶层 jni/librime-t9，这里用符号链接（而非拷贝）接入
 # librime 插件构建，物理上只保留一份：既避免 IDE 双份索引改错文件，也
-# 从根本上消除“改副本被构建静默覆盖”的隐患。幂等：已存在则先删再建。
+# 从根本上消除“改副本被构建静默覆盖”的隐患。
+# 幂等：已存在且可解析的链接直接复用，避免无符号链接权限的环境（Windows
+# 非管理员/未开开发者模式）每次 configure 都因重建失败而中断。
 set(T9_PLUGIN_LINK "${CMAKE_SOURCE_DIR}/librime/plugins/librime-t9")
-if(IS_SYMLINK "${T9_PLUGIN_LINK}")
-  file(REMOVE "${T9_PLUGIN_LINK}")
-elseif(EXISTS "${T9_PLUGIN_LINK}")
-  file(REMOVE_RECURSE "${T9_PLUGIN_LINK}")
+if(NOT EXISTS "${T9_PLUGIN_LINK}")
+  if(IS_SYMLINK "${T9_PLUGIN_LINK}")
+    file(REMOVE "${T9_PLUGIN_LINK}")
+  endif()
+  # 绝对路径：CMake 在 Windows 上按进程 CWD 解析相对目标来判断链接类型，
+  # 相对路径会被建成文件型符号链接（目录无法访问），导致插件不被编译。
+  file(CREATE_LINK "${CMAKE_SOURCE_DIR}/librime-t9"
+       "${T9_PLUGIN_LINK}" SYMBOLIC)
 endif()
-file(CREATE_LINK "../../librime-t9"
-     "${T9_PLUGIN_LINK}" SYMBOLIC)
 
 # librime-correction 同样用符号链接接入（原理同上）
 set(CORRECTION_PLUGIN_LINK "${CMAKE_SOURCE_DIR}/librime/plugins/librime-correction")
-if(IS_SYMLINK "${CORRECTION_PLUGIN_LINK}")
-  file(REMOVE "${CORRECTION_PLUGIN_LINK}")
-elseif(EXISTS "${CORRECTION_PLUGIN_LINK}")
-  file(REMOVE_RECURSE "${CORRECTION_PLUGIN_LINK}")
+if(NOT EXISTS "${CORRECTION_PLUGIN_LINK}")
+  if(IS_SYMLINK "${CORRECTION_PLUGIN_LINK}")
+    file(REMOVE "${CORRECTION_PLUGIN_LINK}")
+  endif()
+  file(CREATE_LINK "${CMAKE_SOURCE_DIR}/librime-correction"
+       "${CORRECTION_PLUGIN_LINK}" SYMBOLIC)
 endif()
-file(CREATE_LINK "../../librime-correction"
-     "${CORRECTION_PLUGIN_LINK}" SYMBOLIC)
 
 # librime-lua 需要特殊命名 lua
 file(COPY "${CMAKE_SOURCE_DIR}/librime-lua/"

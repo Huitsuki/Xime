@@ -391,6 +391,11 @@ private fun T9KeyboardContent(
         specialKeyBackgroundColor, keyTextColor
     )
 
+    // 「关闭上滑清空」：九键删除键同样切换为左滑按距离删除 / 组合态整段清空。
+    val disableSwipeUpClear = rememberSwipeUpClearDisabled()
+    val isComposing = LocalKeyboardComposing.current ||
+        controller.leftPanelState != T9InputController.LeftPanelState.IDLE
+
     // 数字键滑动手势（keyboard.t9.keys，热重载经 configVersion 感知）：
     // 上滑默认直接上屏数字（T9 模式 onKeyPress(数字) 会进拼音数字码组合，须走 onCommitText），
     // 下滑默认绑定快捷编辑动作。提示恒显，是否绘制由按键配置的 display/bubble 决定；
@@ -766,17 +771,28 @@ private fun T9KeyboardContent(
                 iconColor = specialKeyTextColor,
                 modifier = modifier,
                 a11yDescription = stringResource(R.string.keyboard_delete),
-                swipeText = if (compactMode) null else stringResource(R.string.keyboard_clear),
-                onSwipe = { onKeyPress("clear_composition") },
+                // 「关闭上滑清空」：九键同样改为按住删除键左滑按距离删除 / 组合态整段清空。
+                swipeText = if (disableSwipeUpClear || compactMode) null else stringResource(R.string.keyboard_clear),
+                onSwipe = if (disableSwipeUpClear) null else { { onKeyPress("clear_composition") } },
                 onPress = { onKeyPressDown?.invoke("delete") },
-                swipeUpLabel = if (compactMode) null else tr(R.string.s_shanghuaqingkong),
+                swipeUpLabel = if (disableSwipeUpClear || compactMode) null else tr(R.string.s_shanghuaqingkong),
                 swipeDownLabel = if (compactMode) null else tr(R.string.s_xiahuachehui),
-                onSwipeUp = {
-                    controller.clearAll()
-                    onKeyPress("clear_all")
+                onSwipeUp = if (disableSwipeUpClear) null else {
+                    {
+                        controller.clearAll()
+                        onKeyPress("clear_all")
+                    }
                 },
                 onSwipeDown = { onKeyPress("undo_clear") },
-                onSwipeLeft = { onKeyPress("clear_composition") },
+                onSwipeLeft = if (disableSwipeUpClear) null else { { onKeyPress("clear_composition") } },
+                dragDeleteEnabled = disableSwipeUpClear,
+                isComposing = isComposing,
+                onDragDeleteStep = if (disableSwipeUpClear) {
+                    { onDelete() }
+                } else null,
+                onDragComposeClear = if (disableSwipeUpClear) {
+                    { onKeyPress("clear_composition") }
+                } else null,
                 onSwipeStateChange = { state, bounds ->
                     onSwipeStateChange?.invoke(state, bounds)
                 },

@@ -522,6 +522,35 @@ class KeyboardGestureConfigTest {
         assertNull(q.longPress)
     }
 
+    // ── 五笔字根/符号的上下滑方向切换 ──
+
+    @Test
+    fun `关闭字根上滑时互换字母键上下滑且不影响功能键`() {
+        val yaml = """
+            keyboard:
+              qwerty:
+                keys:
+                  q: { tap: "q", swipe_up: { label: "金", action: "none", display: "bubble" }, swipe_down: "1" }
+                  a: { swipe_up: { label: "工", action: "none" }, swipe_down: { label: "～", value: "~" } }
+                  delete: { tap: { action: delete }, swipe_up: { action: clear_all }, swipe_down: { action: undo_clear } }
+        """.trimIndent()
+        val (current, _) = KeysConfigHelper.parseKeyboardGestureTexts(yaml, null)!!
+        val (legacy, _) = KeysConfigHelper.parseKeyboardGestureTexts(
+            yaml, null, wubiRootsOnSwipeUp = false,
+        )!!
+        // 默认：上滑字根、下滑符号
+        assertEquals(GestureAction.NONE, current["q"]!!.swipeUp!!.action)
+        assertEquals("1", current["q"]!!.swipeDown!!.value)
+        // 关闭后：换回旧方向
+        assertEquals("1", legacy["q"]!!.swipeUp!!.value)
+        assertEquals(GestureAction.NONE, legacy["q"]!!.swipeDown!!.action)
+        assertEquals("～", legacy["a"]!!.swipeUp!!.label)
+        assertEquals(GestureAction.NONE, legacy["a"]!!.swipeDown!!.action)
+        // 功能键不参与互换
+        assertEquals(GestureAction.CLEAR_ALL, legacy["delete"]!!.swipeUp!!.action)
+        assertEquals(GestureAction.UNDO_CLEAR, legacy["delete"]!!.swipeDown!!.action)
+    }
+
     // ── 辅助 ──
 
     private fun parse(

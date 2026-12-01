@@ -462,6 +462,41 @@ class KeyboardConfigSyntaxCoverageTest {
         assertNoDanglingUseRefs(text, presets, "xime.yaml")
     }
 
+    @Test
+    fun `内置 26 键与平板字母键默认上滑五笔字根下滑符号`() {
+        val text = assetXimeYaml()
+        for (section in listOf("qwerty", "qwerty_tablet")) {
+            val keys = KeysConfigHelper.parseKeyboardYamlSection(text, section)
+                ?: error("xime.yaml 缺少 $section keys")
+            for (letter in 'a'..'z') {
+                val id = letter.toString()
+                val binding = keys[id] ?: error("$section 缺少字母键 $id")
+                val up = binding.swipeUp ?: error("$section.$id 缺少 swipe_up")
+                val down = binding.swipeDown ?: error("$section.$id 缺少 swipe_down")
+                assertEquals("$section.$id 上滑应为仅显示字根", GestureAction.NONE, up.action)
+                if (id != "z") {
+                    assertTrue("$section.$id 上滑应带字根文案", up.label.isNotEmpty())
+                }
+                assertEquals("$section.$id 下滑应为提交符号", GestureAction.COMMIT, down.action)
+                assertTrue(
+                    "$section.$id 下滑应有可显示的符号",
+                    down.value.isNotEmpty() || down.label.isNotEmpty(),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `关闭字根上滑后内置 26 键回到旧方向`() {
+        val (legacy, _) = KeysConfigHelper.parseKeyboardGestureTexts(
+            assetXimeYaml(), null, wubiRootsOnSwipeUp = false,
+        )!!
+        val q = legacy["q"]!!
+        assertEquals("1", q.swipeUp!!.value)
+        assertEquals(GestureAction.NONE, q.swipeDown!!.action)
+        assertTrue(q.swipeDown!!.label.isNotEmpty())
+    }
+
     // ═══ 4. 未知字段行为固化（哨兵）═══
 
     @Test

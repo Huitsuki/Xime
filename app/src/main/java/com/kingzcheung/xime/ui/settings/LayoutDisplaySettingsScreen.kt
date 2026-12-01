@@ -34,6 +34,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -42,7 +43,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kingzcheung.xime.R
 import com.kingzcheung.xime.i18n.tr
+import com.kingzcheung.xime.settings.KeysConfigHelper
 import com.kingzcheung.xime.settings.SettingsPreferences
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 /**
@@ -87,6 +91,22 @@ fun LayoutDisplaySettingsContent(
     }
     var autoNumberKeyboard by remember {
         mutableStateOf(SettingsPreferences.isAutoNumberKeyboardEnabled(context))
+    }
+    var wubiRootsOnSwipeUp by remember {
+        mutableStateOf(SettingsPreferences.isWubiRootsOnSwipeUp(context))
+    }
+    var swipeUpClearDisabled by remember {
+        mutableStateOf(SettingsPreferences.isSwipeUpClearDisabled(context))
+    }
+    // 手势方向只影响解析结果，改完需立即重建键盘配置缓存
+    val keyboardConfigScope = rememberCoroutineScope()
+    val reloadKeyboardConfig: (Boolean) -> Unit = { enabled ->
+        wubiRootsOnSwipeUp = enabled
+        SettingsPreferences.setWubiRootsOnSwipeUp(context, enabled)
+        val appContext = context.applicationContext
+        keyboardConfigScope.launch(Dispatchers.IO) {
+            KeysConfigHelper.forceReloadConfig(appContext)
+        }
     }
 
     Scaffold(
@@ -135,6 +155,38 @@ fun LayoutDisplaySettingsContent(
                                     context, enabled
                                 )
                             }
+                        )
+                    }
+                )
+            }
+
+            item {
+                SettingCard(
+                    title = tr(R.string.s_wubi_zigen_shanghua),
+                    subtitle = tr(R.string.s_wubi_zigen_shanghua_desc),
+                    onClick = { reloadKeyboardConfig(!wubiRootsOnSwipeUp) },
+                    trailing = {
+                        SettingSwitch(
+                            checked = wubiRootsOnSwipeUp,
+                            onCheckedChange = reloadKeyboardConfig
+                        )
+                    }
+                )
+            }
+
+            item {
+                val toggleSwipeUpClear: (Boolean) -> Unit = { disabled ->
+                    swipeUpClearDisabled = disabled
+                    SettingsPreferences.setSwipeUpClearDisabled(context, disabled)
+                }
+                SettingCard(
+                    title = tr(R.string.s_guanbi_shanghua_qingkong),
+                    subtitle = tr(R.string.s_guanbi_shanghua_qingkong_desc),
+                    onClick = { toggleSwipeUpClear(!swipeUpClearDisabled) },
+                    trailing = {
+                        SettingSwitch(
+                            checked = swipeUpClearDisabled,
+                            onCheckedChange = toggleSwipeUpClear
                         )
                     }
                 )

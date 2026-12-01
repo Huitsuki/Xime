@@ -370,7 +370,13 @@ val syncT9Plugin by tasks.registering {
         .optional(true)
     doLast {
         val link = mirror.toPath()
-        if (Files.isSymbolicLink(link) && Files.readSymbolicLink(link) == expectedTarget) {
+        val source = authoritative.toPath().toAbsolutePath().normalize()
+        if (Files.isSymbolicLink(link)) {
+            // CMake 写的是绝对目标，这里统一解析成真实目录再比较，避免把可用链接删掉重建
+            val resolved = link.parent.resolve(Files.readSymbolicLink(link)).normalize()
+            if (resolved == source) return@doLast
+        } else if (Files.isDirectory(link)) {
+            // 无符号链接权限的环境（Windows 非管理员）由 CMake 复制目录，已就位则保持原样
             return@doLast
         }
         if (Files.isSymbolicLink(link)) {
@@ -378,7 +384,15 @@ val syncT9Plugin by tasks.registering {
         } else if (mirror.exists()) {
             mirror.deleteRecursively()
         }
-        Files.createSymbolicLink(link, expectedTarget)
+        try {
+            Files.createSymbolicLink(link, expectedTarget)
+        } catch (e: java.nio.file.FileSystemException) {
+            logger.warn("无法创建符号链接（缺少权限），改为复制目录：$mirror")
+            copy {
+                from(authoritative)
+                into(mirror)
+            }
+        }
     }
 }
 

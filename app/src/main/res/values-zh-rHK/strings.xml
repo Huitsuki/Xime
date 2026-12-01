@@ -623,6 +623,10 @@
     <string name="s_shurukuangshipei">輸入框適配</string>
     <string name="s_shuzikuangzidongshuzijianpan">數字框自動數字鍵盤</string>
     <string name="s_jinruhaoma_yanzhengmadengshuzi_1aed9">數字輸入框自動彈出數字鍵盤</string>
+    <string name="s_wubi_zigen_shanghua">五筆字根上滑</string>
+    <string name="s_wubi_zigen_shanghua_desc">關閉後回復舊方向：上滑輸入數字/符號，下滑查看五筆字根</string>
+    <string name="s_guanbi_shanghua_qingkong">關閉上滑清空</string>
+    <string name="s_guanbi_shanghua_qingkong_desc">開啟後上滑不再清空；按住刪除鍵向左滑動，滑得越遠刪得越多，候選拼音滑到一定距離整段清除</string>
     <string name="s_fenxiangrizhi">分享日誌</string>
     <string name="s_baocun">儲存</string>
     <string name="s_shuaxin">重新整理</string>

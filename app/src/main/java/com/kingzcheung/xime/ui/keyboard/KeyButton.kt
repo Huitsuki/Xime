@@ -1314,6 +1314,17 @@ fun SwipeableIconKeyButton(
     /** 右滑动作；与 [onSwipeLeft] 任一配置后，该键横向滑动即接管，自动放弃父层光标手势。 */
     onSwipeRight: (() -> Unit)? = null,
     /**
+     * 「关闭上滑清空」开启后的删除键手势：按住左滑按距离删除。
+     * 组合态下改为左滑到阈值整段清空，见 [onDragComposeClear]。
+     */
+    dragDeleteEnabled: Boolean = false,
+    /** 拖动开始时是否处于组合态；决定左滑是「按距离删除」还是「整段清空」。 */
+    isComposing: Boolean = false,
+    /** 空闲态左滑每新增一步删 1 个字符。 */
+    onDragDeleteStep: (() -> Unit)? = null,
+    /** 组合态左滑达到 [DeleteDragPolicy.composeClearDp] 后整段清空候选拼音。 */
+    onDragComposeClear: (() -> Unit)? = null,
+    /**
      * 长按是否连发（每 30ms 重复）。删除键为 true（长按连删）；
      * 普通功能键传 false（长按只触发一次，避免重复打开面板/切换状态）。
      */
@@ -1342,6 +1353,11 @@ fun SwipeableIconKeyButton(
     var hasReachedUndoThreshold by remember { mutableStateOf(false) }
     var isLongPress by remember { mutableStateOf(false) }
     var hasTriggeredLongPress by remember { mutableStateOf(false) }
+    // 关闭上滑清空后的左滑删除：本次手势开始时的组合态、已删除步数、是否已整段清空
+    var dragComposingAtStart by remember { mutableStateOf(false) }
+    var dragDeleteSteps by remember { mutableStateOf(0) }
+    var dragComposeCleared by remember { mutableStateOf(false) }
+    var dragDeleteStarted by remember { mutableStateOf(false) }
     var buttonBounds by remember { mutableStateOf(Rect(0f, 0f, 0f, 0f)) }
     var dragActivated by remember { mutableStateOf(false) }
     // 本次手势的横向净位移峰值（父层光标手势同口径）
@@ -1355,6 +1371,10 @@ fun SwipeableIconKeyButton(
     val currentOnLongPressSelect by rememberUpdatedState(onLongPressSelect)
     val currentLongPressItems by rememberUpdatedState(longPressItems)
     val currentLongPressDrawableIds by rememberUpdatedState(longPressDrawableIds)
+    val currentDragDeleteEnabled by rememberUpdatedState(dragDeleteEnabled)
+    val currentIsComposing by rememberUpdatedState(isComposing)
+    val currentOnDragDeleteStep by rememberUpdatedState(onDragDeleteStep)
+    val currentOnDragComposeClear by rememberUpdatedState(onDragComposeClear)
     val scope = rememberCoroutineScope()
     val view = LocalView.current
     val keyLabelFontFamily = AppFonts.keyLabelFontFamily
@@ -1493,6 +1513,7 @@ fun SwipeableIconKeyButton(
                             hasTriggeredSwipe = true
                             onSwipe()
                         } else if (
+                            dragOffsetY > swipeUpThreshold &&
                             gesturePeakDx < horizontalClickCancelThreshold &&
                             !hasTriggeredLongPress &&
                             !hasTriggeredSwipeLeft && !hasTriggeredSwipeRight
@@ -1517,6 +1538,7 @@ fun SwipeableIconKeyButton(
                         isLongPress = false
                         // 手势结束（含位移场景 tap 取消）必须重置，否则残留 true 会吞掉后续点击
                         hasTriggeredLongPress = false
+                        dragDeleteStarted = false
                         onSwipeStateChange?.invoke(SwipeState(), buttonBounds)
                     },
                     onDragCancel = {
@@ -1530,6 +1552,7 @@ fun SwipeableIconKeyButton(
                         ) {
                             currentOnClick()
                         }
+                        dragDeleteStarted = false
                         dragActivated = false
                         isPressed = false
                         currentOnRelease?.invoke()
@@ -1575,7 +1598,43 @@ fun SwipeableIconKeyButton(
                         if (isLongPress && (dragOffsetY < swipeUpThreshold || dragOffsetY > swipeDownThreshold || dragOffsetX < swipeLeftThreshold || dragOffsetX > horizontalClickCancelThreshold)) {
                             isLongPress = false
                         }
-                        
+
+                        // 关闭上滑清空：按住删除键左滑删除。
+                        // 空闲态按左移距离换算删除字符数；组合态左移到阈值后整段清空拼音。
+                        if (currentDragDeleteEnabled && currentOnDragDeleteStep != null && dragOffsetX < 0f) {
+                            val leftDp = -dragOffsetX / density.density
+                            val horizontalDominant = abs(dragOffsetX) > abs(dragOffsetY) * 1.2f
+                            if (horizontalDominant && leftDp >= DeleteDragPolicy.engageDp) {
+                                if (!dragDeleteStarted) {
+                                    dragDeleteStarted = true
+                                    dragComposingAtStart = currentIsComposing
+                                    dragDeleteSteps = 0
+                                    dragComposeCleared = false
+                                }
+                                // 左滑接管：停止长按连发、抑制父层光标、抬手不再补一次点击
+                                isLongPress = false
+                                hasTriggeredSwipeLeft = true
+                                suppressCursorMove.value = true
+                                if (dragComposingAtStart) {
+                                    if (!dragComposeCleared &&
+                                        DeleteDragPolicy.shouldClearComposition(leftDp)
+                                    ) {
+                                        dragComposeCleared = true
+                                        currentOnDragComposeClear?.invoke()
+                                    }
+                                } else {
+                                    val steps = DeleteDragPolicy.stepsFor(leftDp)
+                                    while (dragDeleteSteps < steps) {
+                                        dragDeleteSteps++
+                                        currentOnDragDeleteStep?.invoke()
+                                        view.performHapticFeedback(
+                                            android.view.HapticFeedbackConstants.KEYBOARD_TAP
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
                         if (dragOffsetX < swipeLeftThreshold && !hasTriggeredSwipeLeft && onSwipeLeftAction != null) {
                             hasTriggeredSwipeLeft = true
                             onSwipeLeftAction()

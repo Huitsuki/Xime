@@ -90,6 +90,29 @@ object SettingsPreferences {
         getPrefs(context).edit().putBoolean(KEY_AUTO_NUMBER_KEYBOARD, enabled).apply()
     }
 
+    private const val KEY_WUBI_ROOTS_SWIPE_UP = "wubi_roots_swipe_up"
+
+    /**
+     * 26 键字母区滑动方向：上滑显示五笔字根、下滑输入数字/符号，默认开启。
+     * 关闭后恢复旧行为（上滑数字/符号、下滑五笔字根）。
+     */
+    fun isWubiRootsOnSwipeUp(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_WUBI_ROOTS_SWIPE_UP, true)
+
+    fun setWubiRootsOnSwipeUp(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_WUBI_ROOTS_SWIPE_UP, enabled).apply()
+    }
+
+    /** 关闭上滑清空（26 键 + 九键）：开启后上滑不再清空，删除键改为左滑按距离删除。 */
+    const val KEY_DISABLE_SWIPE_UP_CLEAR = "disable_swipe_up_clear"
+
+    fun isSwipeUpClearDisabled(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_DISABLE_SWIPE_UP_CLEAR, true)
+
+    fun setSwipeUpClearDisabled(context: Context, disabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_DISABLE_SWIPE_UP_CLEAR, disabled).apply()
+    }
+
     fun isHardwareKeyboardDetectionEnabled(context: Context): Boolean =
         getPrefs(context).getBoolean(KEY_HARDWARE_KEYBOARD_DETECTION_ENABLED, true)
 

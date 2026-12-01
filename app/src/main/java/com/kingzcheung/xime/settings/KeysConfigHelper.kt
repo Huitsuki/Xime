@@ -1129,6 +1129,16 @@ object KeysConfigHelper {
         )
         return config
     }
+
+    /**
+     * 强制重新解析配置：忽略 custom 文件戳缓存，立即按当前设置重建手势/布局缓存。
+     * 用于「按键手势方向」这类只改偏好、不改 YAML 的设置项。
+     */
+    @Synchronized
+    fun forceReloadConfig(context: Context): KeysConfig {
+        _loadedCustomStamp = null
+        return loadConfig(context)
+    }
     
     // 进程内配置缓存戳（xime.custom.yaml 的 mtime+size）：全量 YAML 解析真机实测可阻塞
     // 主线程 ~1.8s，而输入法服务重建时配置通常未变。内置 xime.yaml 随 APK 更新（进程重启）
@@ -1359,7 +1369,12 @@ object KeysConfigHelper {
         // 支持两种来源：files/rime/（浏览器导入）或 assets/（内置），自动 fallback
         val userData = readUserDataText(context, XIME_CUSTOM_CONFIG_FILE)
         val customText = userData ?: readAssetText(context, XIME_CUSTOM_CONFIG_FILE)
-        return parseKeyboardGestureTexts(defaultText, customText, isTabletDevice(context))
+        return parseKeyboardGestureTexts(
+            defaultText,
+            customText,
+            isTabletDevice(context),
+            SettingsPreferences.isWubiRootsOnSwipeUp(context),
+        )
     }
 
     /**
@@ -1375,6 +1390,7 @@ object KeysConfigHelper {
         defaultText: String,
         customText: String?,
         isTablet: Boolean = false,
+        wubiRootsOnSwipeUp: Boolean = true,
     ): Pair<Map<String, KeyBinding>, Map<String, KeyBinding>>? {
         val defaultPresets = parseKeyboardActionsYamlText(defaultText)
         val presets = defaultPresets + (customText?.let { parseKeyboardActionsYamlText(it) } ?: emptyMap())
@@ -1391,7 +1407,46 @@ object KeysConfigHelper {
         val customEn: Map<String, KeyBinding>? = customText?.let { parseKeyboardYamlSection(it, enSection, presets) }
         val zh = if (customZh != null) mergeGestureMaps(defaultZh, customZh) else defaultZh
         val en = if (customEn != null) mergeGestureMaps(defaultEn, customEn) else defaultEn
-        return Pair(zh, en)
+        // 关闭「字根上滑」时切回旧方向（上滑数字/符号、下滑五笔字根）：
+        // 仅互换字母键的上下滑，功能键（删除/逗号等）不受影响。
+        val zhGestures = if (wubiRootsOnSwipeUp) zh else swapLetterSwipeGestures(zh)
+        return Pair(zhGestures, en)
+    }
+
+    /** 26 个字母键 ID：只有字母键参与五笔字根/符号的上下滑互换。 */
+    private val LETTER_KEY_IDS: Set<String> = ('a'..'z').map { it.toString() }.toSet()
+
+    /**
+     * 互换字母键的上滑/下滑手势（旧版方向：上滑数字/符号、下滑五笔字根）。
+     * 仅当字母键两个方向都有配置时互换；单边配置与功能键保持原样。
+     */
+    private fun swapLetterSwipeGestures(
+        gestures: Map<String, KeyBinding>,
+    ): Map<String, KeyBinding> {
+        if (gestures.isEmpty()) return gestures
+        val swapped = LinkedHashMap<String, KeyBinding>(gestures.size)
+        for ((id, binding) in gestures) {
+            val up = binding.swipeUp
+            val down = binding.swipeDown
+            if (id !in LETTER_KEY_IDS || up == null || down == null) {
+                swapped[id] = binding
+                continue
+            }
+            swapped[id] = KeyBinding(
+                tap = binding.tap,
+                doubleTap = binding.doubleTap,
+                longPress = binding.longPress,
+                swipeUp = down,
+                swipeDown = up,
+                swipeLeft = binding.swipeLeft,
+                swipeRight = binding.swipeRight,
+                width = binding.width,
+                cornerRadius = binding.cornerRadius,
+                background = binding.background,
+                backgroundDark = binding.backgroundDark,
+            )
+        }
+        return swapped
     }
 
     /** 从 xime.yaml + xime.custom.yaml 合并解析键盘颜色配置（字段级一路 fallback）。 */
