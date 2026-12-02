@@ -549,6 +549,10 @@ fun SwipeableKeyButton(
     var gesturePeakDx by remember { mutableStateOf(0f) }
     // 本次手势是否已产出点击（点击分支与拖拽兜底共用出口，先到者生效）
     var clickEmitted by remember { mutableStateOf(false) }
+    // 本次手势是否离开过上下点击区：离开后即使回到原点也不再补点击
+    var verticalGestureExceeded by remember { mutableStateOf(false) }
+    // 无上/下滑气泡文本时，越界后隐藏按压气泡
+    var verticalPressBubbleHidden by remember { mutableStateOf(false) }
     // 按键坐标日志：记录本次按下的局部坐标（相邻键纠错数据采集，关闭时零开销）
     var lastPressOffset by remember { mutableStateOf(Offset.Zero) }
     
@@ -637,6 +641,8 @@ fun SwipeableKeyButton(
                         dragOffsetY = 0f
                         gesturePeakDx = 0f
                         clickEmitted = false
+                        verticalGestureExceeded = false
+                        verticalPressBubbleHidden = false
                         hasTriggeredSwipeUp = false
                         hasTriggeredSwipeDown = false
                         hasTriggeredSwipeLeft = false
@@ -645,12 +651,18 @@ fun SwipeableKeyButton(
                         isSwipeDown = false
                     },
                     onDragEnd = {
-                        // 下滑命中：抬手才上屏
-                        if (hasTriggeredSwipeDown) {
+                        // 下滑命中：按松手时最终位置判断；回到原点/阈值内则取消
+                        val stillDown = dragOffsetY > swipeDownThreshold &&
+                            abs(dragOffsetY) > abs(dragOffsetX) * 1.1f
+                        if (hasTriggeredSwipeDown && stillDown) {
                             currentOnSwipeDown?.invoke(currentSwipeDownText ?: "")
                         }
-                        // 兜底点击（点击分支也会调用同一出口，重复调用无副作用）
-                        emitClick(lastPressOffset.x, lastPressOffset.y)
+                        // 兜底点击：只有始终没有离开过上下点击区、且最终仍在阈值内才点
+                        if (!verticalGestureExceeded &&
+                            dragOffsetY > swipeUpThreshold && dragOffsetY < swipeDownThreshold
+                        ) {
+                            emitClick(lastPressOffset.x, lastPressOffset.y)
+                        }
                         isPressed = false
                         currentOnRelease?.invoke()
                         dragOffsetX = 0f
@@ -666,8 +678,13 @@ fun SwipeableKeyButton(
                     },
                     onDragCancel = {
                         // 拖拽被取消也要兜底点击，否则"轻微位移触发拖拽 → 被父层/系统取消"会静默丢键；
-                        // 已触发滑动或横向光标手势时由 emitClick 否决
-                        emitClick(lastPressOffset.x, lastPressOffset.y)
+                        // 已触发滑动或横向光标手势时由 emitClick 否决；
+                        // 已越过上下滑阈值但没有绑定动作时同样不补点击。
+                        if (!verticalGestureExceeded &&
+                            dragOffsetY > swipeUpThreshold && dragOffsetY < swipeDownThreshold
+                        ) {
+                            emitClick(lastPressOffset.x, lastPressOffset.y)
+                        }
                         isPressed = false
                         currentOnRelease?.invoke()
                         dragOffsetX = 0f
@@ -684,6 +701,9 @@ fun SwipeableKeyButton(
                     onDrag = { change, dragAmount ->
                         dragOffsetX += dragAmount.x
                         dragOffsetY += dragAmount.y
+                        if (dragOffsetY < swipeUpThreshold || dragOffsetY > swipeDownThreshold) {
+                            verticalGestureExceeded = true
+                        }
                         // 横向净位移峰值（横向分量占优时），与父层光标手势同口径
                         val peakDx = change.position.x - lastPressOffset.x
                         val peakDy = change.position.y - lastPressOffset.y
@@ -722,10 +742,24 @@ fun SwipeableKeyButton(
                                 // 上滑触发只看回调绑定，不依赖提示文本（swipeText 仅控制气泡/键面提示）：
                                 // 提示与手势相互独立，提示是否绘制由按键配置的 display/bubble 决定，
                                 // 手势只取决于回调是否绑定，与下滑触发语义一致。
-                                val onSwipeValue = currentOnSwipe
-                                if (dragOffsetY < swipeUpThreshold && !hasTriggeredSwipeUp && onSwipeValue != null) {
+                                // 上滑触发只看回调绑定；即使没有绑定动作，也要标记已上滑，
+                                // 防止回到原位松手时被兜底点击补打一个字母。
+                                if (dragOffsetY < swipeUpThreshold && !hasTriggeredSwipeUp) {
                                     hasTriggeredSwipeUp = true
-                                    onSwipeValue(currentSwipeText ?: "")
+                                    currentOnSwipe?.invoke(currentSwipeText ?: "")
+                                }
+                                // 无上滑气泡文本时保留按压气泡，回到气泡阈值内再隐藏；
+                                // 与下滑气泡的显隐时机保持一致。
+                                if (currentSwipeText == null &&
+                                    verticalGestureExceeded &&
+                                    dragOffsetY > bubbleShowThresholdUp &&
+                                    !verticalPressBubbleHidden
+                                ) {
+                                    verticalPressBubbleHidden = true
+                                    currentOnSwipeStateChange?.invoke(
+                                        SwipeState(isPressed = true, pressedText = null),
+                                        buttonBounds
+                                    )
                                 }
                             }
                         } else if (dragOffsetY > 0) {
@@ -740,6 +774,18 @@ fun SwipeableKeyButton(
                                 // 下滑只标记命中，松手时再上屏（避免滑过阈值就输入）
                                 if (dragOffsetY > swipeDownThreshold && !hasTriggeredSwipeDown && currentOnSwipeDown != null) {
                                     hasTriggeredSwipeDown = true
+                                }
+                                // 下滑没有气泡文本时，回到阈值内隐藏按压气泡
+                                if (currentSwipeDownText == null &&
+                                    verticalGestureExceeded &&
+                                    dragOffsetY < bubbleShowThresholdDown &&
+                                    !verticalPressBubbleHidden
+                                ) {
+                                    verticalPressBubbleHidden = true
+                                    currentOnSwipeStateChange?.invoke(
+                                        SwipeState(isPressed = true, pressedText = null),
+                                        buttonBounds
+                                    )
                                 }
                             }
                         }
@@ -1921,6 +1967,10 @@ fun SwipeableKeyButtonLandscape(
     var dragActivated by remember { mutableStateOf(false) }
     // 本次手势是否已产出点击/已被滑动否决：点击分支与拖拽兜底共用，先到者生效
     var clickEmitted by remember { mutableStateOf(false) }
+    // 本次手势是否离开过上下点击区：离开后即使回到原点也不再补点击
+    var verticalGestureExceeded by remember { mutableStateOf(false) }
+    // 无上/下滑气泡文本时，越界后隐藏按压气泡
+    var verticalPressBubbleHidden by remember { mutableStateOf(false) }
 
     val currentText by rememberUpdatedState(text)
     val currentSwipeText by rememberUpdatedState(swipeText)
@@ -2017,6 +2067,8 @@ fun SwipeableKeyButtonLandscape(
                                 isPressed = true
                                 // 新手势：重置点击出口
                                 clickEmitted = false
+                                verticalGestureExceeded = false
+                                verticalPressBubbleHidden = false
                                 dragOffsetY = 0f
                                 dragOffsetX = 0f
                                 hasTriggeredSwipeUp = false
@@ -2028,13 +2080,16 @@ fun SwipeableKeyButtonLandscape(
                                 currentOnSwipeStateChange?.invoke(SwipeState(isPressed = true, pressedText = currentPressText), buttonBounds)
                             },
                             onDragEnd = {
-                                // 下滑命中：抬手才上屏
-                                if (hasTriggeredSwipeDown) {
+                                // 下滑命中：按松手时最终位置判断；回到原点/阈值内则取消
+                                val stillDown = dragOffsetY > swipeDownThreshold &&
+                                    abs(dragOffsetY) > abs(dragOffsetX) * 1.1f
+                                if (hasTriggeredSwipeDown && stillDown) {
                                     currentOnSwipeDown?.invoke(currentSwipeDownText ?: "")
                                 }
-                                // 兜底点击：落在上下滑阈值之间（未判为滑动）才点；
-                                // emitClick 再按本次手势的滑动标记否决并去重
-                                if (dragOffsetY > swipeUpThreshold && dragOffsetY < swipeDownThreshold) {
+                                // 兜底点击：始终没有离开上下点击区、且最终仍在阈值内才点
+                                if (!verticalGestureExceeded &&
+                                    dragOffsetY > swipeUpThreshold && dragOffsetY < swipeDownThreshold
+                                ) {
                                     emitClick()
                                 }
                                 dragActivated = false
@@ -2050,10 +2105,11 @@ fun SwipeableKeyButtonLandscape(
                                 currentOnSwipeStateChange?.invoke(SwipeState(), buttonBounds)
                             },
                             onDragCancel = {
-                                // 拖拽被取消：已判为滑动就封口，避免抬手时点击分支再补一次 tap；
+                                // 拖拽被取消：已判为滑动/已离开点击区就封口，避免抬手时点击分支再补一次 tap；
                                 // 未判滑动则留给点击分支兜底，避免静默丢键
                                 if (hasTriggeredSwipeUp || hasTriggeredSwipeDown ||
-                                    hasTriggeredSwipeLeft || hasTriggeredSwipeRight
+                                    hasTriggeredSwipeLeft || hasTriggeredSwipeRight ||
+                                    verticalGestureExceeded
                                 ) {
                                     clickEmitted = true
                                 }
@@ -2072,6 +2128,9 @@ fun SwipeableKeyButtonLandscape(
                             onDrag = { _: androidx.compose.ui.input.pointer.PointerInputChange, dragAmount: Offset ->
                                 dragOffsetX += dragAmount.x
                                 dragOffsetY += dragAmount.y
+                                if (dragOffsetY < swipeUpThreshold || dragOffsetY > swipeDownThreshold) {
+                                    verticalGestureExceeded = true
+                                }
 
                                 val swipeTextValue = currentSwipeText
                                 val swipeDownTextValue = currentSwipeDownText
@@ -2108,6 +2167,18 @@ fun SwipeableKeyButtonLandscape(
                                             buttonBounds
                                         )
                                     }
+                                    // 无上滑气泡文本时保留按压气泡，回到气泡阈值内再隐藏
+                                    if (swipeTextValue == null &&
+                                        verticalGestureExceeded &&
+                                        dragOffsetY > bubbleShowThresholdUp &&
+                                        !verticalPressBubbleHidden
+                                    ) {
+                                        verticalPressBubbleHidden = true
+                                        onSwipeStateChangeAction?.invoke(
+                                            SwipeState(isPressed = true, pressedText = null),
+                                            buttonBounds
+                                        )
+                                    }
                                 } else if (dragOffsetY > 0) {
                                     val shouldShowBubble = swipeDownTextValue != null && dragOffsetY > bubbleShowThresholdDown
                                     if (shouldShowBubble != isSwipeDown) {
@@ -2118,12 +2189,26 @@ fun SwipeableKeyButtonLandscape(
                                             buttonBounds
                                         )
                                     }
+                                    // 下滑没有气泡文本时，回到阈值内隐藏按压气泡
+                                    if (swipeDownTextValue == null &&
+                                        verticalGestureExceeded &&
+                                        dragOffsetY < bubbleShowThresholdDown &&
+                                        !verticalPressBubbleHidden
+                                    ) {
+                                        verticalPressBubbleHidden = true
+                                        onSwipeStateChangeAction?.invoke(
+                                            SwipeState(isPressed = true, pressedText = null),
+                                            buttonBounds
+                                        )
+                                    }
                                 }
 
-                                if (dragOffsetY < 0 && !hasTriggeredSwipeUp && swipeTextValue != null && onSwipeAction != null) {
+                                if (dragOffsetY < 0 && !hasTriggeredSwipeUp) {
                                     if (dragOffsetY < swipeUpThreshold) {
                                         hasTriggeredSwipeUp = true
-                                        onSwipeAction(swipeTextValue)
+                                        if (swipeTextValue != null && onSwipeAction != null) {
+                                            onSwipeAction(swipeTextValue)
+                                        }
                                     }
                                 } else if (dragOffsetY > 0 && !hasTriggeredSwipeDown && onSwipeDownAction != null) {
                                     // 下滑只标记命中，松手时再上屏

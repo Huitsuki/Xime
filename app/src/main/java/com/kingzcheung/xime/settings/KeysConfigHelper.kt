@@ -2761,6 +2761,8 @@ object KeysConfigHelper {
             if (gesture.value.isNotEmpty()) return gesture.value
             if (gesture.label.isNotEmpty()) return gesture.label
         }
+        // 英文键盘不再回退旧默认数字/符号表：上滑逻辑已移除，键帽也不应显示上滑符号
+        if (isAsciiMode) return null
         return config.swipeUp[key.lowercase()]
     }
 
@@ -2780,6 +2782,8 @@ object KeysConfigHelper {
             // 否则键面/气泡会显示与该手势无关的默认符号（q→"1"）。
             return null
         }
+        // 英文键盘上滑已移除：不回退旧默认符号，避免键帽同时出现上下两组符号
+        if (isAsciiMode) return null
         return config.swipeUp[key.lowercase()]
     }
 
@@ -2792,6 +2796,7 @@ object KeysConfigHelper {
             if (gesture.label.isNotEmpty()) return gesture.label
             return null
         }
+        if (isAsciiMode) return null
         return config.swipeUp[key.lowercase()]
     }
     
