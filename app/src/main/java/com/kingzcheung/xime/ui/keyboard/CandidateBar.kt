@@ -164,6 +164,8 @@ fun CandidateBar(
     val inputTextLocation = SettingsPreferences.getInputTextLocation(context)
     val showInputBoxStyle = inputTextLocation == SettingsPreferences.INPUT_TEXT_INPUT_BOX
     val candidateTextSize = SettingsPreferences.getCandidateTextSize(context)
+    val singleCharCandidateSpacingDp =
+        SettingsPreferences.getSingleCharCandidateSpacingDp(context)
     val candidateFontFamily = AppFonts.candidateFontFamily
     val commentFontFamily = AppFonts.commentFontFamily
 
@@ -283,10 +285,67 @@ fun CandidateBar(
         else -> true
     }
 
-    // 5~9 个中文候选且无联想词时均匀铺满候选栏；10 个及以上保持原左对齐/可滑动布局。
+    // 单字候选单独走可调间距布局；多字候选在 5~9 个且无联想词时按自然宽度均匀铺开，
+    // 放不下则保留可滑动布局，避免等宽分栏裁掉多字候选。
+    val singleCharCandidates = state is CandidateBarState.ChineseCandidates &&
+        displayCandidates.isNotEmpty() &&
+        displayCandidates.all { it.codePointCount(0, it.length) == 1 }
     val evenlySpreadCandidates = state is CandidateBarState.ChineseCandidates &&
+        !singleCharCandidates &&
         displayCandidates.size in 5..9 &&
         displayAssociation.isEmpty()
+    val candidateAvailableWidthPx = screenWidthPx -
+        with(density) { horizontalPadding.toPx() * 2f + 8.dp.toPx() } -
+        with(density) {
+            (if (callbacks.onShowMoreCandidates != null) 34.dp else 0.dp).toPx()
+        } -
+        with(density) {
+            (if (candidatePageExpanded) IconButtonSize else 0.dp).toPx()
+        }
+    val commentSpacingPx = with(density) { 3.dp.toPx() }
+    val evenlySpreadFits = remember(
+        evenlySpreadCandidates,
+        displayCandidates,
+        displayComments,
+        showComments,
+        candidateTextSize,
+        candidateAvailableWidthPx,
+        candidateFontFamily,
+        commentFontFamily,
+    ) {
+        if (!evenlySpreadCandidates) {
+            false
+        } else {
+            val neededWidthPx = displayCandidates.mapIndexed { index, candidate ->
+                val textWidthPx = textMeasurer.measure(
+                    text = AnnotatedString(candidate),
+                    style = TextStyle(
+                        fontSize = candidateTextSize.sp,
+                        fontWeight = if (index == 0) FontWeight.Medium else FontWeight.Normal,
+                        fontFamily = candidateFontFamily,
+                    ),
+                ).size.width.toFloat()
+                val comment = if (showComments) {
+                    displayComments.getOrElse(index) { "" }
+                } else {
+                    ""
+                }
+                val commentWidthPx = if (comment.isNotEmpty()) {
+                    commentSpacingPx + textMeasurer.measure(
+                        text = AnnotatedString(comment),
+                        style = TextStyle(
+                            fontSize = (candidateTextSize * 11f / 19f).sp,
+                            fontFamily = commentFontFamily,
+                        ),
+                    ).size.width
+                } else {
+                    0f
+                }
+                textWidthPx + commentWidthPx + itemPaddingPx
+            }.sum()
+            neededWidthPx <= candidateAvailableWidthPx
+        }
+    }
 
     LaunchedEffect(displayCandidates) {
         candidateListState.scrollToItem(0)
@@ -460,47 +519,47 @@ fun CandidateBar(
                 }
             }
 
-            if (evenlySpreadCandidates) {
-                // 5~9 个候选：等宽分栏，文字居中，铺满候选栏
+            if (evenlySpreadCandidates && evenlySpreadFits) {
+                // 5~9 个候选：自然宽度均分，长候选不会被等宽列裁掉
                 Row(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     displayCandidates.forEachIndexed { index, candidate ->
-                        Box(
-                            modifier = Modifier.weight(1f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            CandidateItem(
-                                text = candidate,
-                                index = index,
-                                onClick = { callbacks.onCandidateSelect(index) },
-                                onLongClick = if (callbacks.onCandidateLongPress != null) {
-                                    { callbacks.onCandidateLongPress(index) }
-                                } else null,
-                                textColor = visuals.textColor,
-                                comment = if (showComments) {
-                                    (state as? CandidateBarState.ChineseCandidates)
-                                        ?.comments?.getOrElse(index) { "" }.orEmpty()
-                                } else "",
-                                isSelected = index == 0,
-                                accentColor = visuals.accentColor,
-                                selectedTextColor = visuals.selectedTextColor,
-                                selectedBackgroundColor = visuals.selectedBackgroundColor,
-                                fontSize = candidateTextSize.sp,
-                                candidateFontFamily = candidateFontFamily,
-                                commentFontFamily = commentFontFamily,
-                            )
-                        }
+                        CandidateItem(
+                            text = candidate,
+                            index = index,
+                            onClick = { callbacks.onCandidateSelect(index) },
+                            onLongClick = if (callbacks.onCandidateLongPress != null) {
+                                { callbacks.onCandidateLongPress(index) }
+                            } else null,
+                            textColor = visuals.textColor,
+                            comment = if (showComments) {
+                                (state as? CandidateBarState.ChineseCandidates)
+                                    ?.comments?.getOrElse(index) { "" }.orEmpty()
+                            } else "",
+                            isSelected = index == 0,
+                            accentColor = visuals.accentColor,
+                            selectedTextColor = visuals.selectedTextColor,
+                            selectedBackgroundColor = visuals.selectedBackgroundColor,
+                            fontSize = candidateTextSize.sp,
+                            candidateFontFamily = candidateFontFamily,
+                            commentFontFamily = commentFontFamily,
+                        )
                     }
                 }
             } else {
             LazyRow(
                 modifier = if (state is CandidateBarState.Idle) Modifier else Modifier.weight(1f),
                 state = candidateListState,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = if (singleCharCandidates) {
+                    Arrangement.spacedBy(singleCharCandidateSpacingDp.dp)
+                } else {
+                    Arrangement.spacedBy(4.dp)
+                },
                 // 图片候选芯片比文字候选高：居中对齐，避免同排文字候选被顶到上沿
                 verticalAlignment = Alignment.CenterVertically,
             ) {

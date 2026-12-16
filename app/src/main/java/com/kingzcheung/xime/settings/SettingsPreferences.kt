@@ -210,6 +210,7 @@ object SettingsPreferences {
     private const val KEY_INPUT_TEXT_LOCATION = "input_text_location"
     private const val KEY_PAGE_SIZE = "page_size"
     private const val KEY_CANDIDATE_TEXT_SIZE = "candidate_text_size"
+    private const val KEY_SINGLE_CHAR_CANDIDATE_SPACING_DP = "single_char_candidate_spacing_dp"
     const val KEY_QWERTY_LETTER_SIZE_LEVEL = "qwerty_letter_size_level"
     const val INPUT_TEXT_INPUT_BOX = "input_box"
     const val INPUT_TEXT_CANDIDATE_BAR = "candidate_bar"
@@ -925,6 +926,20 @@ object SettingsPreferences {
 
     fun setCandidateTextSize(context: Context, size: Int) {
         getPrefs(context).edit().putInt(KEY_CANDIDATE_TEXT_SIZE, size).apply()
+    }
+
+    const val DEFAULT_SINGLE_CHAR_CANDIDATE_SPACING_DP = 10f
+
+    fun getSingleCharCandidateSpacingDp(context: Context): Float {
+        return getPrefs(context)
+            .getFloat(KEY_SINGLE_CHAR_CANDIDATE_SPACING_DP, DEFAULT_SINGLE_CHAR_CANDIDATE_SPACING_DP)
+            .coerceIn(0f, 30f)
+    }
+
+    fun setSingleCharCandidateSpacingDp(context: Context, spacingDp: Float) {
+        getPrefs(context).edit()
+            .putFloat(KEY_SINGLE_CHAR_CANDIDATE_SPACING_DP, spacingDp.coerceIn(0f, 30f))
+            .apply()
     }
 
     const val KEY_CLIPBOARD_SYNC_ENABLED = "clipboard_sync_enabled"

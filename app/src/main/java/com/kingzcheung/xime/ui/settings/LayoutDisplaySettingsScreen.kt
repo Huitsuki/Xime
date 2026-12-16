@@ -85,6 +85,9 @@ fun LayoutDisplaySettingsContent(
     var candidateTextSize by remember {
         mutableFloatStateOf(SettingsPreferences.getCandidateTextSize(context).toFloat())
     }
+    var singleCharCandidateSpacingDp by remember {
+        mutableFloatStateOf(SettingsPreferences.getSingleCharCandidateSpacingDp(context))
+    }
     var pageSize by remember { mutableFloatStateOf(pageSizePref.toFloat()) }
     var showComments by remember {
         mutableStateOf(SettingsPreferences.showCandidateComments(context))
@@ -456,6 +459,31 @@ fun LayoutDisplaySettingsContent(
                             },
                             valueRange = 12f..22f,
                             steps = 9,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                )
+            }
+
+            item {
+                SettingCard(
+                    title = tr(R.string.s_single_char_candidate_spacing),
+                    subtitle = tr(R.string.s_single_char_candidate_spacing_desc),
+                    value = tr(
+                        R.string.s_single_char_candidate_spacing_value,
+                        singleCharCandidateSpacingDp.roundToInt()
+                    ),
+                    content = {
+                        XimeSlider(
+                            value = singleCharCandidateSpacingDp,
+                            onValueChange = { singleCharCandidateSpacingDp = it },
+                            onValueChangeFinished = {
+                                SettingsPreferences.setSingleCharCandidateSpacingDp(
+                                    context, singleCharCandidateSpacingDp
+                                )
+                            },
+                            valueRange = 0f..30f,
+                            steps = 14,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }

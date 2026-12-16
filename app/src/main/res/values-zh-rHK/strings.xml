@@ -610,6 +610,9 @@
     <string name="s_yincangdibudaohanglanhuoshoush_daf00">隱藏底部導航欄或手勢條後，鍵盤底部仍會保留安全留白；開啟後鍵盤內容下移到螢幕底邊。導航欄按鈕可見時請關閉，避免按鍵被遮擋</string>
     <string name="s_houxuanci">候選詞</string>
     <string name="s_houxuanzidaxiao">候選字大小</string>
+    <string name="s_single_char_candidate_spacing">單字候選間距</string>
+    <string name="s_single_char_candidate_spacing_desc">輸入單個字時，候選詞之間的間隔；數值越大間隔越大</string>
+    <string name="s_single_char_candidate_spacing_value">%1$d dp</string>
     <string name="s_bianmazhushi">編碼註釋</string>
     <string name="s_zaihouxuancipangxianshiduiying_de529">在候選詞旁顯示編碼</string>
     <string name="s_xianshi">顯示</string>
