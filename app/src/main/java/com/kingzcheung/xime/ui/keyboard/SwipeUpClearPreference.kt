@@ -57,3 +57,23 @@ internal fun rememberDeleteDragSettings(): Pair<Float, Float> {
     }
     return engageDp to stepDp
 }
+
+/** 观察光标移动灵敏度滑条；设置页调整后键盘即时生效。 */
+@Composable
+internal fun rememberCursorMoveStepDp(): Float {
+    val context = LocalContext.current
+    var stepDp by remember(context) {
+        mutableStateOf(SettingsPreferences.getCursorMoveStepDp(context))
+    }
+    DisposableEffect(context) {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == SettingsPreferences.KEY_CURSOR_MOVE_STEP_DP) {
+                stepDp = SettingsPreferences.getCursorMoveStepDp(context)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return stepDp
+}

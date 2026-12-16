@@ -140,6 +140,18 @@ object SettingsPreferences {
     /** 按压气泡抬起后的停留时长（毫秒）。 */
     const val KEY_KEY_BUBBLE_STAY_MS = "key_bubble_stay_ms"
 
+    /** 按住空格/键盘横向拖动移动光标：每移动一个字符所需 dp。 */
+    const val KEY_CURSOR_MOVE_STEP_DP = "cursor_move_step_dp"
+
+    fun getCursorMoveStepDp(context: Context): Float =
+        getPrefs(context).getFloat(KEY_CURSOR_MOVE_STEP_DP, 20f).coerceIn(8f, 50f)
+
+    fun setCursorMoveStepDp(context: Context, value: Float) {
+        getPrefs(context).edit()
+            .putFloat(KEY_CURSOR_MOVE_STEP_DP, value.coerceIn(8f, 50f))
+            .apply()
+    }
+
     fun getKeyBubbleStayMs(context: Context): Int =
         getPrefs(context).getInt(KEY_KEY_BUBBLE_STAY_MS, 60).coerceIn(0, 300)
 

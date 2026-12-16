@@ -640,6 +640,9 @@
     <string name="s_key_bubble_stay">按键气泡停留时长</string>
     <string name="s_key_bubble_stay_desc">按压气泡抬起后停留多久，0 表示立即消失</string>
     <string name="s_key_bubble_stay_value">%1$d ms</string>
+    <string name="s_cursor_move_sensitivity">按住空格移动光标灵敏度</string>
+    <string name="s_cursor_move_sensitivity_desc">横向滑动时每移动一个字符需要滑过的距离，数值越小越灵敏</string>
+    <string name="s_cursor_move_value">%1$d dp/字</string>
     <string name="s_fenxiangrizhi">分享日志</string>
     <string name="s_baocun">保存</string>
     <string name="s_shuaxin">刷新</string>

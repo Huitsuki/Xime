@@ -120,6 +120,8 @@ fun KeyboardView(
     onHapticFeedback: (() -> Unit)? = null,
 ) {
     val isShifted by viewModel.isShifted.collectAsStateWithLifecycle()
+    val cursorMoveStepDp = rememberCursorMoveStepDp()
+    SideEffect { CursorMovePolicy.applySettings(cursorMoveStepDp) }
     val keyboardState by viewModel.keyboardState.collectAsStateWithLifecycle()
     val page by viewModel.page.collectAsStateWithLifecycle()
     val candidatePageExpanded by viewModel.candidatePageExpanded.collectAsStateWithLifecycle()
@@ -848,9 +850,9 @@ fun KeyboardView(
                         val cursorGestureActive = remember { mutableStateOf(false) }
                         val cursorMod = if (callbacks.onCursorMove != null) {
                             Modifier.pointerInput(Unit) {
-                                val stepThresholdPx = 25.dp.toPx()
-                                val activationThresholdPx = 60.dp.toPx()
                                 awaitEachGesture {
+                                    val stepThresholdPx = CursorMovePolicy.stepDp.dp.toPx()
+                                    val activationThresholdPx = CursorMovePolicy.activationDp.dp.toPx()
                                     suppressCursorMove.value = false
                                     cursorGestureActive.value = false
                                     val down = awaitFirstDown(requireUnconsumed = false)

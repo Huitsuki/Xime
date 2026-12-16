@@ -107,6 +107,9 @@ fun LayoutDisplaySettingsContent(
     var bubbleStayMs by remember {
         mutableFloatStateOf(SettingsPreferences.getKeyBubbleStayMs(context).toFloat())
     }
+    var cursorMoveStepDp by remember {
+        mutableFloatStateOf(SettingsPreferences.getCursorMoveStepDp(context))
+    }
     // 手势方向只影响解析结果，改完需立即重建键盘配置缓存
     val keyboardConfigScope = rememberCoroutineScope()
     val reloadKeyboardConfig: (Boolean) -> Unit = { enabled ->
@@ -308,6 +311,31 @@ fun LayoutDisplaySettingsContent(
                             },
                             valueRange = 0f..300f,
                             steps = 14,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                )
+            }
+
+            item {
+                SettingCard(
+                    title = tr(R.string.s_cursor_move_sensitivity),
+                    subtitle = tr(R.string.s_cursor_move_sensitivity_desc),
+                    value = tr(
+                        R.string.s_cursor_move_value,
+                        cursorMoveStepDp.roundToInt()
+                    ),
+                    content = {
+                        Slider(
+                            value = cursorMoveStepDp,
+                            onValueChange = { cursorMoveStepDp = it },
+                            onValueChangeFinished = {
+                                SettingsPreferences.setCursorMoveStepDp(
+                                    context, cursorMoveStepDp
+                                )
+                            },
+                            valueRange = 8f..50f,
+                            steps = 20,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
