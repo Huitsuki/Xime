@@ -51,9 +51,8 @@ android {
         applicationId = "com.kingzcheung.xime"
         minSdk = 28
         targetSdk = 35
-        versionCode = 20261130
-        versionName = "3.6.0-alpha.5"
-
+        versionCode = 20261208
+        versionName = "3.6.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -127,7 +126,8 @@ android {
     externalNativeBuild {
         cmake {
             path = file("src/main/jni/CMakeLists.txt")
-            version = "3.22.1"
+            // librime 上游 CMakeLists 要求 >= 3.25，SDK 里随 AGP 自带的是 3.22.1
+            version = "3.30.3"
         }
     }
 
@@ -199,7 +199,7 @@ dependencies {
     implementation(libs.material)
 
     // Kotlin stdlib - CRITICAL for plugin compatibility
-    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.4.21")
+    implementation("org.jetbrains.kotlin:kotlin-stdlib:2.5.0")
     implementation(libs.kotlinx.coroutines.core)
 
     // Jetpack Compose
@@ -228,6 +228,7 @@ dependencies {
 
     // Coil (Image Loading)
     implementation(libs.coil)
+    implementation(libs.coil.svg)
 
     // OkHttp for WebSocket and model download
     implementation("com.squareup.okhttp3:okhttp:5.5.1")
