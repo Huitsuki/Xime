@@ -245,9 +245,10 @@ fun KeyboardView(
     // 键帽不透明度：用配置里已按深浅主题解析好的值（浮动键盘一律不透明）
     val keyGlassAlpha = if (state.isFloatingMode) 1f else state.glassKeyAlpha
     val boardGlassAlpha = if (state.isFloatingMode) 1f else state.glassAlpha
-    val keyBgColor = (KeyboardThemes.getKeyBgColorOverride(state.themeId, state.isDarkTheme)
+    val keyBgColorBase = KeyboardThemes.getKeyBgColorOverride(state.themeId, state.isDarkTheme)
         ?: if (state.isDarkTheme) longToColor(kbColors.keyBgColorDark)
-        else longToColor(kbColors.keyBgColor)).let { tintKeyForGlass(it, keyGlassAlpha, boardGlassAlpha) }
+        else longToColor(kbColors.keyBgColor)
+    val keyBgColor = keyBgColorBase.let { tintKeyForGlass(it, keyGlassAlpha, boardGlassAlpha) }
     val keyTextColor = KeyboardThemes.getKeyTextColorOverride(state.themeId, state.isDarkTheme)
         ?: if (state.isDarkTheme) longToColor(kbColors.keyTextColorDark)
         else longToColor(kbColors.keyTextColor)
@@ -1507,7 +1508,8 @@ fun KeyboardView(
                         selectedTab = p.route.tab,
                         backgroundColor = keyboardBgColor,
                         keyTextColor = keyTextColor,
-                        keyBgColor = keyBgColor,
+                        // 剪贴板卡片使用原始键帽底色，由 ClipboardView 合成不透明卡片色
+                        keyBgColor = keyBgColorBase,
                         viewModel = viewModel,
                         onSelectItem = { text ->
                             callbacks.onClipboardSelect?.invoke(text)

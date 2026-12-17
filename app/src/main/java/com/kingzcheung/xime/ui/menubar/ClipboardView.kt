@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -118,8 +119,9 @@ fun ClipboardView(
     /** 拖拽发送已成功启动（收起输入法，露出目标应用的接收区域）。 */
     onDragSendStarted: (() -> Unit)? = null,
 ) {
-    // 卡片/格子背景：与菜单项背景一致（keyBgColor，浅色纯白、深色跟随 keyboard.colors）
-    val itemBgColor = keyBgColor
+    // 卡片/格子背景：键帽色可能是主题自带的半透明色（如深色 0x5affffff），
+    // 叠到键盘背景上并锁定 alpha=1，得到不透明的卡片底色，避免透出左滑删除红底。
+    val itemBgColor = keyBgColor.compositeOver(backgroundColor).copy(alpha = 1f)
     val textColor = keyTextColor
     val subTextColor = keyTextColor.copy(alpha = 0.65f)
     val accentColor = MaterialTheme.colorScheme.primary
