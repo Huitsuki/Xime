@@ -82,7 +82,7 @@ fun QuickSendFormArea(
         },
     ) {
         androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxSize()) {
-            if (showCodeField) AndroidView(
+            AndroidView(
                 factory = { context ->
                     android.widget.EditText(context).apply {
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
@@ -120,7 +120,7 @@ fun QuickSendFormArea(
                     .fillMaxSize()
                     .weight(1f),
             )
-            AndroidView(
+            if (showCodeField) AndroidView(
                 factory = { context ->
                     android.widget.EditText(context).apply {
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)

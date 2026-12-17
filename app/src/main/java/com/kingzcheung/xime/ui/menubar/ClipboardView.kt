@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -316,6 +319,8 @@ fun ClipboardView(
 
         HorizontalPager(
             state = pagerState,
+            // 卡片左滑删除占用了横向手势；标签切换由顶部按钮驱动，避免翻页容器把整页一起拖动
+            userScrollEnabled = false,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -991,6 +996,7 @@ fun LongPressMenuOverlay(
             val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
             val menuWidth = (MENU_CARD_WIDTH * fontScale)
                 .coerceAtMost(maxWidth * 0.62f)
+            val menuMaxHeight = maxHeight - 12.dp
             val preview: @Composable () -> Unit = {
                 ContentCard(
                     text = text,
@@ -1020,6 +1026,7 @@ fun LongPressMenuOverlay(
                         modifier = Modifier.width(menuWidth),
                         menuItems = menuItems,
                         cardBgColor = contentBgColor,
+                        maxHeight = menuMaxHeight,
                         onDismiss = onDismiss
                     )
                 } else {
@@ -1027,6 +1034,7 @@ fun LongPressMenuOverlay(
                         modifier = Modifier.width(menuWidth),
                         menuItems = menuItems,
                         cardBgColor = contentBgColor,
+                        maxHeight = menuMaxHeight,
                         onDismiss = onDismiss
                     )
                     Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.Center) {
@@ -1131,6 +1139,7 @@ private fun ContentCard(
 private fun MenuCard(
     menuItems: List<LongPressMenuEntry>,
     cardBgColor: Color,
+    maxHeight: Dp = Dp.Unspecified,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -1139,7 +1148,12 @@ private fun MenuCard(
         shape = RoundedCornerShape(12.dp),
         color = cardBgColor
     ) {
-        Column(modifier = Modifier.padding(vertical = 6.dp)) {
+        Column(
+            modifier = Modifier
+                .then(if (maxHeight != Dp.Unspecified) Modifier.heightIn(max = maxHeight) else Modifier)
+                .verticalScroll(rememberScrollState())
+                .padding(vertical = 6.dp)
+        ) {
             menuItems.forEachIndexed { index, entry ->
                 if (index > 0) {
                     HorizontalDivider(
