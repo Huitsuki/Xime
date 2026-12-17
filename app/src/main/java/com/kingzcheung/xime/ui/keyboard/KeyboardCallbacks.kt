@@ -56,6 +56,9 @@ data class KeyboardCallbacks(
     val onPageDown: (() -> Unit)? = null,
     val onPageUp: (() -> Unit)? = null,
     val onCursorMove: ((Int) -> Unit)? = null,
+    /** 一次按住空格拖动光标开始/结束（用于缓存选区，避免快速拖动反复读取宿主）。 */
+    val onCursorGestureStart: (() -> Unit)? = null,
+    val onCursorGestureEnd: (() -> Unit)? = null,
     val onGestureAction: ((GestureAction, String) -> Unit)? = null,
     val onUpdateToolbarButtons: ((List<String>) -> Unit)? = null,
     /**

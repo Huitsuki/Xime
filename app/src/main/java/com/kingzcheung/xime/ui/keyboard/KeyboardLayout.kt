@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import kotlin.math.abs
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -335,6 +336,9 @@ fun KeyboardLayout(
                         enterKeyText = enterKeyText,
                         suppressCursorMove = suppressCursorMove,
                         processSwipeState = { state, bounds -> processSwipeState(state, bounds) },
+                        onCursorMove = callbacks.onCursorMove,
+                        onCursorGestureStart = callbacks.onCursorGestureStart,
+                        onCursorGestureEnd = callbacks.onCursorGestureEnd,
                         configVersion = cfgVer,
                         isDarkTheme = uiState.isDarkTheme,
                         onDeleteDragPreview = callbacks.onDeleteDragPreview,
@@ -626,6 +630,10 @@ internal data class QwertyRowEnv(
     val enterKeyText: String,
     val suppressCursorMove: MutableState<Boolean>,
     val processSwipeState: (SwipeState, Rect) -> Unit,
+    /** 空格横划移动光标（与父层整键盘光标手势共用同一服务回调）。 */
+    val onCursorMove: ((Int) -> Unit)? = null,
+    val onCursorGestureStart: (() -> Unit)? = null,
+    val onCursorGestureEnd: (() -> Unit)? = null,
     val configVersion: Int,
     /** 横屏紧凑模式（手机）：字母段套用 [fontSize]/[swipeFontSize] 并切换横屏按键组件；平板为 false，走完整模式组件。 */
     val landscape: Boolean = false,
@@ -1313,6 +1321,14 @@ private fun SpaceCell(env: QwertyRowEnv, modifier: Modifier) {
             }
         },
         onSwipeStateChange = { s, b -> env.processSwipeState(s, b) },
+        // 空格横划光标：语音模式和空格左右滑手势优先，其余情况由空格键自己接管
+        onCursorMove = if (!env.isVoiceMode && spaceLeft == null && spaceRight == null) {
+            env.onCursorMove
+        } else {
+            null
+        },
+        onCursorGestureStart = env.onCursorGestureStart,
+        onCursorGestureEnd = env.onCursorGestureEnd,
     )
 }
 
@@ -2241,6 +2257,9 @@ private fun LandscapeKeyboardContent(
         enterKeyText = enterKeyText,
         suppressCursorMove = suppressCursorMove,
         processSwipeState = { state, bounds -> onSwipeStateChange?.invoke(state, bounds) },
+        onCursorMove = callbacks.onCursorMove,
+        onCursorGestureStart = callbacks.onCursorGestureStart,
+        onCursorGestureEnd = callbacks.onCursorGestureEnd,
         configVersion = configVersion,
         landscape = compactStyle,
         fontSize = landscapeFontSize,
@@ -2337,6 +2356,10 @@ private fun SpaceKey(
     longPressDrawableIds: List<Int> = emptyList(),
     onLongPressSelect: ((String) -> Unit)? = null,
     onSwipeStateChange: ((SwipeState, Rect) -> Unit)? = null,
+    /** 空格横划移动光标：与父层整键盘光标手势共用服务回调。 */
+    onCursorMove: ((Int) -> Unit)? = null,
+    onCursorGestureStart: (() -> Unit)? = null,
+    onCursorGestureEnd: (() -> Unit)? = null,
 ) {
     val currentOnKeyPress by rememberUpdatedState(onKeyPress)
     val currentOnKeyPressDown by rememberUpdatedState(onKeyPressDown)
@@ -2352,10 +2375,15 @@ private fun SpaceKey(
     val currentOnTap by rememberUpdatedState(onTap)
     val currentOnLongPress by rememberUpdatedState(onLongPress)
     val currentOnSwipe by rememberUpdatedState(onSwipe)
+    val currentOnCursorMove by rememberUpdatedState(onCursorMove)
+    val currentOnCursorGestureStart by rememberUpdatedState(onCursorGestureStart)
+    val currentOnCursorGestureEnd by rememberUpdatedState(onCursorGestureEnd)
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
 
     val density = LocalDensity.current
+    val spaceLongPressActive = remember { mutableStateOf(false) }
+    val spaceCursorDragActive = remember { mutableStateOf(false) }
     val drawShadow = keyShadowEnabled(shadowEnabled)
     val shadowModifier = remember(drawShadow, shadowElevation, shadowShapeRadius, density, keyBackgroundColor) {
         if (drawShadow) {
@@ -2377,6 +2405,61 @@ private fun SpaceKey(
     Box(
         modifier = modifier
             .fillMaxHeight()
+            .then(
+                if (onCursorMove != null) {
+                    Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            val first = awaitFirstDown(
+                                requireUnconsumed = false,
+                                pass = PointerEventPass.Initial,
+                            )
+                            var accumPx = 0f
+                            var isDragging = false
+                            spaceLongPressActive.value = false
+                            spaceCursorDragActive.value = false
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent(pass = PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == first.id } ?: break
+                                    if (change.changedToUpIgnoreConsumed()) {
+                                        if (isDragging) change.consume()
+                                        break
+                                    }
+                                    if (spaceLongPressActive.value) {
+                                        accumPx = 0f
+                                        continue
+                                    }
+                                    val dx = change.position.x - change.previousPosition.x
+                                    val dy = change.position.y - change.previousPosition.y
+                                    val activationPx = CursorMovePolicy.spaceDragActivationDp.dp.toPx()
+                                    if (!isDragging && abs(dx) > abs(dy) && abs(dx) > activationPx) {
+                                        isDragging = true
+                                        spaceCursorDragActive.value = true
+                                        currentOnCursorGestureStart?.invoke()
+                                    }
+                                    if (isDragging) {
+                                        change.consume()
+                                        accumPx += dx
+                                        val stepPx = CursorMovePolicy.stepDp.dp.toPx()
+                                        val steps = cursorDragSteps(accumPx, stepPx)
+                                        if (steps != 0) {
+                                            currentOnCursorMove?.invoke(steps)
+                                            accumPx -= steps * stepPx
+                                        }
+                                    }
+                                }
+                            } finally {
+                                if (isDragging) {
+                                    currentOnCursorGestureEnd?.invoke()
+                                }
+                                spaceCursorDragActive.value = false
+                            }
+                        }
+                    }
+                } else {
+                    Modifier
+                }
+            )
             .pointerInput(isSttEnabled, voiceSticky, currentLongPressItems == null) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
@@ -2400,7 +2483,9 @@ private fun SpaceKey(
                         val downY = down.position.y
                         val longPressJob = scope.launch {
                             delay(400)
+                            if (spaceCursorDragActive.value) return@launch
                             triggered = true
+                            spaceLongPressActive.value = true
                             view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                             onSwipeStateChange?.invoke(
                                 SwipeState(
@@ -2433,7 +2518,7 @@ private fun SpaceKey(
                                     if (isRelease) {
                                         completed = true
                                         // 横向拖动已被父层光标手势接管时，抬手不算点击
-                                        if (!cursorGestureActive.value) {
+                                        if (!cursorGestureActive.value && !spaceCursorDragActive.value) {
                                             if (currentOnTap != null) currentOnTap?.invoke()
                                             else currentOnKeyPress("space")
                                         }
@@ -2465,9 +2550,12 @@ private fun SpaceKey(
                             }
                         } finally {
                             longPressJob.cancel()
+                            spaceLongPressActive.value = false
                             onSwipeStateChange?.invoke(SwipeState(), buttonBounds)
                             // 没等到抬手就结束（触摸流取消/协程被重挂）时兜底上屏空格
-                            if (!completed && !triggered && !cursorGestureActive.value) {
+                            if (!completed && !triggered &&
+                                !cursorGestureActive.value && !spaceCursorDragActive.value
+                            ) {
                                 if (currentOnTap != null) currentOnTap?.invoke()
                                 else currentOnKeyPress("space")
                             }
@@ -2479,6 +2567,7 @@ private fun SpaceKey(
                     var longPressTriggered = false
                     val longPressJob = scope.launch {
                         delay(400)
+                        if (spaceCursorDragActive.value) return@launch
                         longPressTriggered = true
 
                         if (currentOnLongPress != null) {
@@ -2506,7 +2595,11 @@ private fun SpaceKey(
 
                     if (dir != null && currentOnSwipe != null) {
                         currentOnSwipe?.invoke(dir)
-                    } else if (shouldCommitSpaceTap(longPressTriggered, dir, cursorGestureActive.value)) {
+                    } else if (shouldCommitSpaceTap(
+                            longPressTriggered, dir,
+                            cursorGestureActive.value || spaceCursorDragActive.value
+                        )
+                    ) {
                         if (currentOnTap != null) currentOnTap?.invoke() else currentOnKeyPress("space")
                     }
                 }

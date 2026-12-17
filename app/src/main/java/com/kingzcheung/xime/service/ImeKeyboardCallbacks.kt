@@ -249,6 +249,8 @@ internal fun rememberImeKeyboardCallbacks(
                     service.moveCursor(direction)
                 }
             },
+            onCursorGestureStart = { service.beginCursorMoveSession() },
+            onCursorGestureEnd = { service.endCursorMoveSession() },
             onGestureAction = { action, value ->
                 KeyActionRegistry.execute(action, KeyActionContext(service), value)
             },

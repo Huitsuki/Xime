@@ -864,6 +864,8 @@ fun KeyboardView(
                 when (mainType) {
                     MainType.FULL -> {
                         val currentOnCursorMove = rememberUpdatedState(callbacks.onCursorMove)
+                        val currentOnCursorGestureStart = rememberUpdatedState(callbacks.onCursorGestureStart)
+                        val currentOnCursorGestureEnd = rememberUpdatedState(callbacks.onCursorGestureEnd)
                         val suppressCursorMove = remember { mutableStateOf(false) }
                         val cursorGestureActive = remember { mutableStateOf(false) }
                         val cursorMod = if (callbacks.onCursorMove != null) {
@@ -883,6 +885,8 @@ fun KeyboardView(
                                         do {
                                             val event = awaitPointerEvent()
                                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            // 空格键已在 Initial pass 接管的光标拖动，父层不再重复处理
+                                            if (change.isConsumed) break
                                             val dx = change.position.x - down.position.x
                                             val dy = change.position.y - down.position.y
 
@@ -899,6 +903,7 @@ fun KeyboardView(
                                                     isCursorGesture = true
                                                     activationAnchorX = change.position.x
                                                     cursorGestureActive.value = true
+                                                    currentOnCursorGestureStart.value?.invoke()
                                                 }
 
                                                 if (isCursorGesture) {
@@ -914,6 +919,9 @@ fun KeyboardView(
                                             }
                                         } while (true)
                                     } finally {
+                                        if (isCursorGesture) {
+                                            currentOnCursorGestureEnd.value?.invoke()
+                                        }
                                         cursorGestureActive.value = false
                                     }
                                 }

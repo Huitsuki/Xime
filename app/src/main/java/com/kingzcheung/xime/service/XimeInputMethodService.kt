@@ -118,6 +118,7 @@ import com.kingzcheung.xime.settings.SettingsPreferences
 import com.kingzcheung.xime.scheme.SchemeStore
 import com.kingzcheung.xime.settings.SyncManager
 import com.kingzcheung.xime.ui.keyboard.KeyboardView
+import com.kingzcheung.xime.ui.keyboard.cursorMoveTarget
 import com.kingzcheung.xime.ui.keyboard.isT9Schema
 import com.kingzcheung.xime.ui.keyboard.isHandwritingSchema
 import com.kingzcheung.xime.ui.theme.KeyboardGlass
@@ -2352,7 +2353,87 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
         currentInputConnection?.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, keyCode))
     }
 
+    /** 快速拖动时合并光标步进，避免每个指针事件都同步读写宿主 InputConnection。 */
+    private var cursorMoveBatchDelayMs = 16L
+    private var pendingCursorMove = 0
+    private var cursorMoveScheduled = false
+    private var cursorMoveSessionActive = false
+    private var cursorMoveSessionPos = -1
+    private var cursorMoveSessionLength = 0
+    private val cursorMoveRunnable = Runnable {
+        cursorMoveScheduled = false
+        val delta = pendingCursorMove
+        pendingCursorMove = 0
+        if (delta != 0) performCursorMove(delta)
+    }
+
     override fun moveCursor(direction: Int) {
+        if (direction == 0) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { enqueueCursorMove(direction) }
+            return
+        }
+        enqueueCursorMove(direction)
+    }
+
+    private fun enqueueCursorMove(direction: Int) {
+        pendingCursorMove += direction
+        if (!cursorMoveScheduled) {
+            cursorMoveScheduled = true
+            mainHandler.postDelayed(cursorMoveRunnable, cursorMoveBatchDelayMs)
+        }
+    }
+
+    private fun clearPendingCursorMove() {
+        pendingCursorMove = 0
+        if (cursorMoveScheduled) {
+            mainHandler.removeCallbacks(cursorMoveRunnable)
+            cursorMoveScheduled = false
+        }
+    }
+
+    /** 一次拖动光标手势开始：清空残留步进，下一次移动时读取一次宿主选区。 */
+    fun beginCursorMoveSession() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { beginCursorMoveSession() }
+            return
+        }
+        clearPendingCursorMove()
+        cursorMoveSessionActive = true
+        cursorMoveSessionPos = -1
+        cursorMoveSessionLength = 0
+    }
+
+    /** 手势结束：先把最后一批步进提交，再释放选区缓存。 */
+    fun endCursorMoveSession() {
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { endCursorMoveSession() }
+            return
+        }
+        flushPendingCursorMove()
+        cursorMoveSessionActive = false
+        cursorMoveSessionPos = -1
+        cursorMoveSessionLength = 0
+    }
+
+    private fun flushPendingCursorMove() {
+        if (cursorMoveScheduled) {
+            mainHandler.removeCallbacks(cursorMoveRunnable)
+            cursorMoveScheduled = false
+        }
+        val delta = pendingCursorMove
+        pendingCursorMove = 0
+        if (delta != 0) performCursorMove(delta)
+    }
+
+    private fun resetCursorMoveState() {
+        clearPendingCursorMove()
+        cursorMoveSessionActive = false
+        cursorMoveSessionPos = -1
+        cursorMoveSessionLength = 0
+    }
+
+    private fun performCursorMove(direction: Int) {
         if (direction == 0) return
         if (candidateState.value.isComposing && !isT9Schema(uiState.value.currentSchemaId)) {
             // 组合态（仅全键盘）：移动编码编辑光标。光标由宿主维护、仅是插入/删除
@@ -2371,13 +2452,39 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
             val ic = currentInputConnection ?: return
             var movedBySelection = false
             try {
-                val req = android.view.inputmethod.ExtractedTextRequest()
-                val extracted = ic.getExtractedText(req, 0)
-                if (extracted != null && extracted.selectionStart >= 0) {
-                    val newPos = (extracted.selectionStart + direction)
-                        .coerceIn(0, extracted.text?.length ?: 0)
-                    ic.setSelection(newPos, newPos)
-                    movedBySelection = true
+                if (cursorMoveSessionActive) {
+                    if (cursorMoveSessionPos < 0) {
+                        val extracted = ic.getExtractedText(
+                            android.view.inputmethod.ExtractedTextRequest(), 0
+                        )
+                        if (extracted != null && extracted.selectionStart >= 0) {
+                            cursorMoveSessionPos = extracted.selectionStart
+                            cursorMoveSessionLength = extracted.text?.length ?: 0
+                        }
+                    }
+                    if (cursorMoveSessionPos >= 0) {
+                        val newPos = cursorMoveTarget(
+                            cursorMoveSessionPos, direction, cursorMoveSessionLength
+                        )
+                        if (newPos != cursorMoveSessionPos) {
+                            ic.setSelection(newPos, newPos)
+                        }
+                        cursorMoveSessionPos = newPos
+                        movedBySelection = true
+                    }
+                } else {
+                    val extracted = ic.getExtractedText(
+                        android.view.inputmethod.ExtractedTextRequest(), 0
+                    )
+                    if (extracted != null && extracted.selectionStart >= 0) {
+                        val newPos = cursorMoveTarget(
+                            extracted.selectionStart, direction, extracted.text?.length ?: 0
+                        )
+                        if (newPos != extracted.selectionStart) {
+                            ic.setSelection(newPos, newPos)
+                        }
+                        movedBySelection = true
+                    }
                 }
             } catch (_: Exception) {}
             if (!movedBySelection) {
@@ -2434,6 +2541,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         deleteDragPreview.cancel()
+        resetCursorMoveState()
         super.onStartInput(attribute, restarting)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
         loadDarkModePreference()
@@ -3007,6 +3115,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     override fun onFinishInput() {
         deleteDragPreview.cancel()
+        resetCursorMoveState()
         super.onFinishInput()
         inlineSuggestionManager?.clear()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
@@ -3018,6 +3127,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     
     override fun onFinishInputView(finishingInput: Boolean) {
         deleteDragPreview.cancel()
+        resetCursorMoveState()
         super.onFinishInputView(finishingInput)
         // 手写模型轻量，按"用键盘时加载、键盘收起即卸载"管理：输入会话结束
         // （收起键盘/焦点离开）即释放，:inference 侧同步卸载模型；未初始化时
@@ -3027,6 +3137,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
 
     override fun onWindowHidden() {
         deleteDragPreview.cancel()
+        resetCursorMoveState()
         super.onWindowHidden()
         clearInputState()
         recentClipboardItemsState.value = emptyList()
@@ -3155,6 +3266,7 @@ class XimeInputMethodService : InputMethodService(), LifecycleOwner, SavedStateR
     }
 
     override fun onDestroy() {
+        resetCursorMoveState()
         super.onDestroy()
         blurEnabledListener?.let { listener ->
             runCatching {
