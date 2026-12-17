@@ -1,9 +1,12 @@
 package com.kingzcheung.xime.ui.menubar
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,18 +51,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -74,6 +82,8 @@ import com.kingzcheung.xime.ui.keyboard.tolerantClick
 import com.kingzcheung.xime.ui.rememberClipboardImageRequest
 import com.kingzcheung.xime.viewmodel.KeyboardViewModel
 import java.io.File
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun ClipboardView(
@@ -94,6 +104,8 @@ fun ClipboardView(
     modifier: Modifier = Modifier,
     onQuickSendAddClick: (() -> Unit)? = null,
     onQuickSendEditItem: ((Long, String, String) -> Unit)? = null,
+    /** 编辑剪贴板文本内容（复用快捷发送表单）。 */
+    onClipboardEditItem: ((ClipboardItem) -> Unit)? = null,
     onPullRemote: (() -> Unit)? = null,
     pullRemoteAvailable: Boolean = false,
     /** 图片条目点选（直插/回写由服务层处理）。 */
@@ -402,8 +414,14 @@ fun ClipboardView(
         menuAnchor?.let { anchor ->
             val menuItems = if (anchor.tab == 0) {
                 if (anchor.item.isImage) {
-                    // 图片条目：拆词/快捷发送无意义（文本操作），只剩多选 + 删除
+                    // 图片条目：拆词/编辑无意义（文本操作），保留置顶 + 多选 + 删除
                     listOf(
+                        LongPressMenuEntry(
+                            icon = Icons.Filled.PushPin,
+                            label = if (anchor.item.isPinned) tr(R.string.s_quxiaozhiding)
+                            else tr(R.string.s_zhiding),
+                            onClick = { viewModel.toggleClipboardPin(anchor.item.id) }
+                        ),
                         LongPressMenuEntry(
                             icon = Icons.Default.DoneAll,
                             label = tr(R.string.s_duoxuan),
@@ -422,7 +440,20 @@ fun ClipboardView(
                         )
                     )
                 } else {
-                    listOf(
+                    listOfNotNull(
+                        LongPressMenuEntry(
+                            icon = Icons.Filled.PushPin,
+                            label = if (anchor.item.isPinned) tr(R.string.s_quxiaozhiding)
+                            else tr(R.string.s_zhiding),
+                            onClick = { viewModel.toggleClipboardPin(anchor.item.id) }
+                        ),
+                        onClipboardEditItem?.let { edit ->
+                            LongPressMenuEntry(
+                                icon = Icons.Default.Create,
+                                label = tr(R.string.s_bianji),
+                                onClick = { edit(anchor.item) }
+                            )
+                        },
                         LongPressMenuEntry(
                             icon = Icons.Default.ContentCut,
                             label = tr(R.string.s_chaici),
@@ -696,34 +727,125 @@ fun ClipboardTabContent(
                     if (isMultiSelect) onExitMultiSelect()
                     else onLongPressItem(item, index % 2 == 0)
                 }
-                // 列表卡片只负责点击/长按：长按即弹菜单，拖拽发送挪到菜单里的预览卡片上
-                // （长按与拖拽共用一个手势时，用户必须先长按再拖，菜单反而要等抬手才出）。
-                if (item.isImage) {
-                    ClipboardImageCard(
-                        item = item,
-                        highlighted = highlighted,
-                        bgColor = itemBgColor,
-                        textColor = textColor,
-                        subTextColor = subTextColor,
-                        accentColor = accentColor,
-                        file = imageFileOf?.invoke(item),
-                        modifier = Modifier.height(62.dp),
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
-                } else {
-                    GridItemCard(
-                        text = item.text,
-                        highlighted = highlighted,
-                        bgColor = itemBgColor,
-                        textColor = textColor,
-                        accentColor = accentColor,
-                        modifier = Modifier.height(62.dp),
-                        onClick = onClick,
-                        onLongClick = onLongClick,
-                    )
+                // 列表卡片只负责点击/长按：长按即弹菜单，拖拽发送挪到菜单里的预览卡片上。
+                // 左滑删除与 fcitx5 一致：露出红色删除底色，划过阈值松手即删；多选态禁用手势。
+                SwipeToDeleteBox(
+                    enabled = !isMultiSelect,
+                    onDelete = { onRemove(item.id) },
+                ) {
+                    Box {
+                        if (item.isImage) {
+                            ClipboardImageCard(
+                                item = item,
+                                highlighted = highlighted,
+                                bgColor = itemBgColor,
+                                textColor = textColor,
+                                subTextColor = subTextColor,
+                                accentColor = accentColor,
+                                file = imageFileOf?.invoke(item),
+                                modifier = Modifier.fillMaxWidth().height(62.dp),
+                                onClick = onClick,
+                                onLongClick = onLongClick,
+                            )
+                        } else {
+                            GridItemCard(
+                                text = item.text,
+                                highlighted = highlighted,
+                                bgColor = itemBgColor,
+                                textColor = textColor,
+                                accentColor = accentColor,
+                                modifier = Modifier.fillMaxWidth().height(62.dp),
+                                onClick = onClick,
+                                onLongClick = onLongClick,
+                            )
+                        }
+                        if (item.isPinned) {
+                            Icon(
+                                imageVector = Icons.Filled.PushPin,
+                                contentDescription = tr(R.string.s_zhiding),
+                                tint = accentColor,
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(4.dp)
+                                    .size(14.dp),
+                            )
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+/**
+ * 左滑删除容器：滑动时在卡片下方露出错误色底色与垃圾桶图标，
+ * 越过阈值松手即触发 [onDelete]；[enabled] = false 时完全透传手势。
+ */
+@Composable
+private fun SwipeToDeleteBox(
+    enabled: Boolean,
+    onDelete: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    if (!enabled) {
+        content()
+        return
+    }
+    val scope = rememberCoroutineScope()
+    val offsetX = remember { Animatable(0f) }
+    var cardWidthPx by remember { mutableStateOf(1f) }
+    Box(
+        modifier = Modifier.onSizeChanged {
+            cardWidthPx = it.width.toFloat().coerceAtLeast(1f)
+        }
+    ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clip(RoundedCornerShape(8.dp))
+                .background(MaterialTheme.colorScheme.errorContainer),
+            contentAlignment = Alignment.CenterEnd,
+        ) {
+            Icon(
+                imageVector = Icons.Default.Delete,
+                contentDescription = tr(R.string.s_shanchu),
+                tint = MaterialTheme.colorScheme.onErrorContainer,
+                modifier = Modifier
+                    .padding(end = 18.dp)
+                    .size(20.dp),
+            )
+        }
+        Box(
+            modifier = Modifier
+                .offset { IntOffset(offsetX.value.roundToInt(), 0) }
+                .pointerInput(enabled, cardWidthPx) {
+                    detectHorizontalDragGestures(
+                        onDragEnd = {
+                            if (offsetX.value <= -cardWidthPx * 0.35f) {
+                                scope.launch {
+                                    offsetX.animateTo(-cardWidthPx, tween(140))
+                                    onDelete()
+                                    offsetX.snapTo(0f)
+                                }
+                            } else {
+                                scope.launch { offsetX.animateTo(0f, tween(160)) }
+                            }
+                        },
+                        onDragCancel = {
+                            scope.launch { offsetX.animateTo(0f, tween(160)) }
+                        },
+                        onHorizontalDrag = { change, dragAmount ->
+                            change.consume()
+                            scope.launch {
+                                offsetX.snapTo(
+                                    (offsetX.value + dragAmount).coerceIn(-cardWidthPx, 0f)
+                                )
+                            }
+                        },
+                    )
+                },
+        ) {
+            content()
         }
     }
 }

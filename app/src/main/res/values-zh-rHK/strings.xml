@@ -287,6 +287,8 @@
     <string name="s_duoxuan">多選</string>
     <string name="s_kuaijie">快捷</string>
     <string name="s_zhiding">置頂</string>
+    <string name="s_quxiaozhiding">取消置頂</string>
+    <string name="s_bianjirongjian">編輯內容</string>
     <string name="s_jiangshanchuquanbu_tiaojiantie_12f1e">將刪除全部 %1$s 條剪貼簿記錄</string>
     <string name="s_jiantiebanweikong">剪貼簿為空</string>
     <string name="s_tupianyiqingli">圖片已清理</string>
@@ -605,6 +607,8 @@
     <string name="inline_autofill_suggestions_summary">預設開啟，關閉後使用系統自動填入建議</string>
     <string name="s_guanbihoubujianceshitijianpan_6aaf1">關閉後只用螢幕鍵盤</string>
     <string name="s_hengpingshiyongfentijianpan">橫向使用分體鍵盤</string>
+    <string name="s_earth_after_comma">小地球在逗號右邊</string>
+    <string name="s_earth_after_comma_desc">開啟後小地球鍵緊挨逗號（圖二佈局）；關閉恢復原來的底部位置（圖一佈局）</string>
     <string name="s_guanbihou_hengpingjiangxianshi_e98c9">關閉後，橫向將顯示連續的完整鍵盤佈局</string>
     <string name="s_jianpantiedixianshi">鍵盤貼底顯示</string>
     <string name="s_yincangdibudaohanglanhuoshoush_daf00">隱藏底部導航欄或手勢條後，鍵盤底部仍會保留安全留白；開啟後鍵盤內容下移到螢幕底邊。導航欄按鈕可見時請關閉，避免按鍵被遮擋</string>

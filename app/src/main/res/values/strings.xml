@@ -287,6 +287,8 @@
     <string name="s_duoxuan">多选</string>
     <string name="s_kuaijie">快捷</string>
     <string name="s_zhiding">置顶</string>
+    <string name="s_quxiaozhiding">取消置顶</string>
+    <string name="s_bianjirongjian">编辑内容</string>
     <string name="s_jiangshanchuquanbu_tiaojiantie_12f1e">将删除全部 %1$s 条剪贴板记录</string>
     <string name="s_jiantiebanweikong">剪贴板为空</string>
     <string name="s_tupianyiqingli">图片已清理</string>
@@ -608,6 +610,8 @@
     <string name="inline_autofill_suggestions_summary">默认开启，关闭后使用系统自动填充建议</string>
     <string name="s_guanbihoubujianceshitijianpan_6aaf1">关闭后只用屏幕键盘</string>
     <string name="s_hengpingshiyongfentijianpan">横屏使用分体键盘</string>
+    <string name="s_earth_after_comma">小地球在逗号右边</string>
+    <string name="s_earth_after_comma_desc">开启后小地球键紧挨逗号（图二布局）；关闭恢复原来的底部位置（图一布局）</string>
     <string name="s_guanbihou_hengpingjiangxianshi_e98c9">关闭后，横屏将显示连续的完整键盘布局</string>
     <string name="s_jianpantiedixianshi">键盘贴底显示</string>
     <string name="s_yincangdibudaohanglanhuoshoush_daf00">隐藏底部导航栏或手势条后，键盘底部仍会保留安全留白；开启后键盘内容下移到屏幕底边。导航栏按钮可见时请关闭，避免按键被遮挡</string>

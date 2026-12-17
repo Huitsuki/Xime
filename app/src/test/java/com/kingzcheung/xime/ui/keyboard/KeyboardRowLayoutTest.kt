@@ -20,6 +20,37 @@ class KeyboardRowLayoutTest {
     private fun row(vararg keys: String) = KeyboardRow(keys.toList())
 
     @Test
+    fun `开启开关时地球键移动到逗号右边`() {
+        val source = row("mode_change", "comma", "space", "period", "earth", "enter")
+        val rows = normalizeQwertyRows(listOf(source), earthAfterComma = true)
+        assertEquals(
+            listOf("mode_change", "comma", "earth", "space", "period", "enter"),
+            rows[0].keys
+        )
+    }
+
+    @Test
+    fun `关闭开关时地球键保持原位置`() {
+        val source = row("mode_change", "comma", "space", "period", "earth", "enter")
+        val rows = normalizeQwertyRows(listOf(source), earthAfterComma = false)
+        assertEquals(source.keys, rows[0].keys)
+    }
+
+    @Test
+    fun `地球键已经紧挨逗号时不重复移动`() {
+        val source = row("mode_change", "comma", "earth", "space", "period", "enter")
+        val rows = normalizeQwertyRows(listOf(source), earthAfterComma = true)
+        assertEquals(source.keys, rows[0].keys)
+    }
+
+    @Test
+    fun `没有逗号键的布局不移动地球键`() {
+        val source = row("mode_change", "emoji", "earth", "space", "period", "enter")
+        val rows = normalizeQwertyRows(listOf(source), earthAfterComma = true)
+        assertEquals(source.keys, rows[0].keys)
+    }
+
+    @Test
     fun `四行配置原样保留`() {
         val rows = normalizeQwertyRows(
             listOf(

@@ -808,6 +808,15 @@ object SettingsPreferences {
 
     private const val KEY_KEYBOARD_BOTTOM_PADDING_DP = "keyboard_bottom_padding_dp"
     private const val DEFAULT_KEYBOARD_BOTTOM_PADDING_DP = 0
+    const val KEY_EARTH_AFTER_COMMA = "earth_after_comma"
+
+    /** 小地球键紧挨逗号（图二样式）；关闭则保持布局原位置（图一样式）。 */
+    fun isEarthAfterComma(context: Context): Boolean =
+        getPrefs(context).getBoolean(KEY_EARTH_AFTER_COMMA, true)
+
+    fun setEarthAfterComma(context: Context, enabled: Boolean) {
+        getPrefs(context).edit().putBoolean(KEY_EARTH_AFTER_COMMA, enabled).apply()
+    }
 
     fun getKeyboardBottomPaddingDp(context: Context): Int {
         return getPrefs(context).getInt(KEY_KEYBOARD_BOTTOM_PADDING_DP, DEFAULT_KEYBOARD_BOTTOM_PADDING_DP)

@@ -152,6 +152,7 @@ fun KeyboardLayout(
     val (visualIsShifted, visualShiftMode) = rememberVisualShiftState(isShifted, shiftMode, delayMillis = 0L)
 
     val context = LocalContext.current
+    val earthAfterComma = rememberEarthAfterComma()
     val palette = resolveKeyboardPalette(uiState.themeId, uiState.isDarkTheme, uiState.glassKeyAlpha, uiState.glassAlpha)
     val keyboardBackgroundColor = palette.keyboardBackgroundColor
     val keyBackgroundColor = palette.keyBackgroundColor
@@ -290,6 +291,7 @@ fun KeyboardLayout(
                 uiState = uiState,
                 isAsciiMode = isAsciiMode,
                 keyRows = rowsLayout.rows,
+                earthAfterComma = earthAfterComma,
                 configVersion = cfgVer,
                 onSwipeStateChange = { state, bounds -> processSwipeState(state, bounds) },
             )
@@ -375,7 +377,9 @@ fun KeyboardLayout(
                             modifier = Modifier.weight(0.8f)
                         )
                     } else {
-                        val rows = remember(rowsLayout.rows) { normalizeQwertyRows(rowsLayout.rows) }
+                        val rows = remember(rowsLayout.rows, earthAfterComma) {
+                            normalizeQwertyRows(rowsLayout.rows, earthAfterComma)
+                        }
                         val columns = rowsLayout.columns ?: rows.firstOrNull()?.keys?.size ?: 10
                         rows.forEach { row ->
                             // 行宽由行声明或键盘级策略决定（[rowWidthFraction]）：显式 width 优先；
@@ -824,22 +828,43 @@ internal val DEFAULT_QWERTY_ROWS: List<KeyboardRow> = listOf(
  * 规范化键盘行：按配置取行（最多 [MAX_QWERTY_ROWS] 行），缺失的行用内置默认补齐，
  * 因此少于 4 行时会补出默认控制行；多出的行（如可选数字行）原样保留。
  */
-internal fun normalizeQwertyRows(rows: List<KeyboardRow>): List<KeyboardRow> {
+internal fun applyEarthAfterComma(rows: List<KeyboardRow>): List<KeyboardRow> =
+    rows.map { row ->
+        val earthIndex = row.keys.indexOf("earth")
+        val commaIndex = row.keys.indexOf("comma")
+        if (earthIndex < 0 || commaIndex < 0 || earthIndex == commaIndex + 1) {
+            row
+        } else {
+            val keys = row.keys.toMutableList()
+            val earth = keys.removeAt(earthIndex)
+            keys.add(keys.indexOf("comma") + 1, earth)
+            row.copy(keys = keys)
+        }
+    }
+
+internal fun normalizeQwertyRows(
+    rows: List<KeyboardRow>,
+    earthAfterComma: Boolean = false,
+): List<KeyboardRow> {
     val out = ArrayList<KeyboardRow>(MAX_QWERTY_ROWS)
     for (i in 0 until MAX_QWERTY_ROWS) {
         val row = rows.getOrNull(i) ?: DEFAULT_QWERTY_ROWS.getOrNull(i) ?: break
         if (row.keys.isEmpty()) break
         out.add(row)
     }
-    return out.ifEmpty { DEFAULT_QWERTY_ROWS }
+    val normalized = out.ifEmpty { DEFAULT_QWERTY_ROWS }
+    return if (earthAfterComma) applyEarthAfterComma(normalized) else normalized
 }
 
 /**
  * 横屏行：在 [normalizeQwertyRows] 基础上，若整份布局不含任何功能键（如合并键布局只有字母行），
  * 在最后一个字母行两端补 `shift` / `delete`。
  */
-internal fun landscapeQwertyRows(rows: List<KeyboardRow>): List<KeyboardRow> {
-    val normalized = normalizeQwertyRows(rows)
+internal fun landscapeQwertyRows(
+    rows: List<KeyboardRow>,
+    earthAfterComma: Boolean = false,
+): List<KeyboardRow> {
+    val normalized = normalizeQwertyRows(rows, earthAfterComma)
     if (normalized.size < 2) return normalized
     // 忽略末尾控制行：只要其余行都不含功能键（纯字母布局），就在最后一个字母行两端补 shift/delete
     val contentRows = normalized.dropLast(1)
@@ -2153,6 +2178,7 @@ private fun LandscapeKeyboardContent(
     uiState: KeyboardUiState,
     isAsciiMode: Boolean,
     keyRows: List<KeyboardRow>,
+    earthAfterComma: Boolean = false,
     configVersion: Int = 0,
     onSwipeStateChange: ((SwipeState, Rect) -> Unit)? = null,
 ) {
@@ -2180,7 +2206,7 @@ private fun LandscapeKeyboardContent(
     // 分体行拆分：行内容与竖屏同源（getKeyRows，含 xime.custom.yaml 自定义布局），
     // 未配置时回退内置 QWERTY（与竖屏 getOrElse 兜底一致）
     // 横屏与竖屏同源 layout.rows（最多 5 行）；纯字母布局在最后一个字母行两端补 shift/delete
-    val landscapeRows = landscapeQwertyRows(keyRows)
+    val landscapeRows = landscapeQwertyRows(keyRows, earthAfterComma)
     val schemaName = uiState.schemaName
     val enterKeyText = uiState.enterKeyText
     val onKeyPressDown = callbacks.onKeyPressDown

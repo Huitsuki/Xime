@@ -34,6 +34,10 @@ fun QuickSendFormArea(
     initialCode: String = "",
     cardBgColor: Color,
     editingItemId: Long? = null,
+    /** 覆盖面板标题（剪贴板内容编辑复用该表单）。 */
+    titleOverride: String? = null,
+    /** 是否显示「触发编码」输入框（剪贴板内容编辑不需要编码）。 */
+    showCodeField: Boolean = true,
     /** 面板高度：由服务层按可用空间算出（见 KeyboardHostFit.fitOverlayPanelHeightDp）。 */
     heightDp: Int = KeyboardHostFit.QUICK_SEND_FORM_HEIGHT_DP,
     onClose: (text: String, code: String) -> Unit,
@@ -46,7 +50,11 @@ fun QuickSendFormArea(
         MaterialTheme.colorScheme.primary,
         0.35f
     )
-    val title = if (editingItemId != null) tr(R.string.s_bianjikuaijiefasong) else tr(R.string.s_tianjiakuaijiefasong)
+    val title = titleOverride ?: if (editingItemId != null) {
+        tr(R.string.s_bianjikuaijiefasong)
+    } else {
+        tr(R.string.s_tianjiakuaijiefasong)
+    }
 
     CandidateBarOverlayPanel(
         heightDp = heightDp,
@@ -74,7 +82,7 @@ fun QuickSendFormArea(
         },
     ) {
         androidx.compose.foundation.layout.Column(modifier = Modifier.fillMaxSize()) {
-            AndroidView(
+            if (showCodeField) AndroidView(
                 factory = { context ->
                     android.widget.EditText(context).apply {
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)

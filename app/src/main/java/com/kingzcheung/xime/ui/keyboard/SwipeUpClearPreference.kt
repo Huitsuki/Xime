@@ -77,3 +77,23 @@ internal fun rememberCursorMoveStepDp(): Float {
     }
     return stepDp
 }
+
+/** 观察「小地球在逗号右边」开关；设置页切换后键盘即时生效。 */
+@Composable
+internal fun rememberEarthAfterComma(): Boolean {
+    val context = LocalContext.current
+    var enabled by remember(context) {
+        mutableStateOf(SettingsPreferences.isEarthAfterComma(context))
+    }
+    DisposableEffect(context) {
+        val prefs = SettingsPreferences.getPrefsPublic(context)
+        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == SettingsPreferences.KEY_EARTH_AFTER_COMMA) {
+                enabled = SettingsPreferences.isEarthAfterComma(context)
+            }
+        }
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }
+    return enabled
+}

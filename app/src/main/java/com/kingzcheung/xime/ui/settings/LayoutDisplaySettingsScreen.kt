@@ -73,6 +73,9 @@ fun LayoutDisplaySettingsContent(
     var inlineAutofillSuggestionsEnabled by remember {
         mutableStateOf(SettingsPreferences.isInlineAutofillSuggestionsEnabled(context))
     }
+    var earthAfterComma by remember {
+        mutableStateOf(SettingsPreferences.isEarthAfterComma(context))
+    }
     var landscapeSplitKeyboard by remember {
         mutableStateOf(SettingsPreferences.isLandscapeSplitKeyboardEnabled(context))
     }
@@ -389,6 +392,27 @@ fun LayoutDisplaySettingsContent(
                         )
                     },
                     content = { SplitKeyboardPreview(splitEnabled = landscapeSplitKeyboard) }
+                )
+            }
+
+            item {
+                SettingCard(
+                    title = tr(R.string.s_earth_after_comma),
+                    subtitle = tr(R.string.s_earth_after_comma_desc),
+                    onClick = {
+                        val enabled = !earthAfterComma
+                        earthAfterComma = enabled
+                        SettingsPreferences.setEarthAfterComma(context, enabled)
+                    },
+                    trailing = {
+                        SettingSwitch(
+                            checked = earthAfterComma,
+                            onCheckedChange = { enabled ->
+                                earthAfterComma = enabled
+                                SettingsPreferences.setEarthAfterComma(context, enabled)
+                            }
+                        )
+                    }
                 )
             }
 

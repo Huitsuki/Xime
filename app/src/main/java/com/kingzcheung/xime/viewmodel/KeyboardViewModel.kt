@@ -104,6 +104,7 @@ data class KeyboardUiState(
     val quickSendEditingItemId: Long? = null,
     val quickSendEditingItemText: String = "",
     val quickSendEditingItemCode: String = "",
+    val quickSendEditClipboardItemId: Long? = null,
     val toolPanelVisible: Boolean = false,
     val toolPanelInputFocused: Boolean = false,
     val toolPanelPluginId: String = "",
@@ -673,4 +674,11 @@ class KeyboardViewModel(application: Application) : AndroidViewModel(application
     fun togglePinQuickSend(id: Long) {
         clipboardManager.togglePinQuickSend(id)
     }
+
+    fun toggleClipboardPin(id: Long) {
+        clipboardManager.toggleClipboardPin(id)
+    }
+
+    fun updateClipboardItemText(id: Long, text: String): Boolean =
+        clipboardManager.updateClipboardItemText(id, text)
 }
