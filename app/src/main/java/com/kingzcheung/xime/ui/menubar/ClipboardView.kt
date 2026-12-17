@@ -799,26 +799,30 @@ private fun SwipeToDeleteBox(
     val scope = rememberCoroutineScope()
     val offsetX = remember { Animatable(0f) }
     var cardWidthPx by remember { mutableStateOf(1f) }
+    // 卡片底色可能带玻璃透明度；删除红底只在真正开始左滑时绘制，避免静止时透出。
+    var deleteBackgroundVisible by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier.onSizeChanged {
             cardWidthPx = it.width.toFloat().coerceAtLeast(1f)
         }
     ) {
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .clip(RoundedCornerShape(8.dp))
-                .background(MaterialTheme.colorScheme.errorContainer),
-            contentAlignment = Alignment.CenterEnd,
-        ) {
-            Icon(
-                imageVector = Icons.Default.Delete,
-                contentDescription = tr(R.string.s_shanchu),
-                tint = MaterialTheme.colorScheme.onErrorContainer,
+        if (deleteBackgroundVisible) {
+            Box(
                 modifier = Modifier
-                    .padding(end = 18.dp)
-                    .size(20.dp),
-            )
+                    .matchParentSize()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = tr(R.string.s_shanchu),
+                    tint = MaterialTheme.colorScheme.onErrorContainer,
+                    modifier = Modifier
+                        .padding(end = 18.dp)
+                        .size(20.dp),
+                )
+            }
         }
         Box(
             modifier = Modifier
@@ -831,20 +835,31 @@ private fun SwipeToDeleteBox(
                                     offsetX.animateTo(-cardWidthPx, tween(140))
                                     onDelete()
                                     offsetX.snapTo(0f)
+                                    deleteBackgroundVisible = false
                                 }
                             } else {
-                                scope.launch { offsetX.animateTo(0f, tween(160)) }
+                                scope.launch {
+                                    offsetX.animateTo(0f, tween(160))
+                                    deleteBackgroundVisible = false
+                                }
                             }
                         },
                         onDragCancel = {
-                            scope.launch { offsetX.animateTo(0f, tween(160)) }
+                            scope.launch {
+                                offsetX.animateTo(0f, tween(160))
+                                deleteBackgroundVisible = false
+                            }
                         },
                         onHorizontalDrag = { change, dragAmount ->
                             change.consume()
+                            deleteBackgroundVisible = true
                             scope.launch {
                                 offsetX.snapTo(
                                     (offsetX.value + dragAmount).coerceIn(-cardWidthPx, 0f)
                                 )
+                                if (offsetX.value == 0f) {
+                                    deleteBackgroundVisible = false
+                                }
                             }
                         },
                     )
